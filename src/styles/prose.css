@@ -1,0 +1,580 @@
+/* -----------------------------------------------------------------
+   Prose — Markdown reading typography & content blocks
+   ----------------------------------------------------------------- */
+/* Reading face: proportional sans for body copy and technical headings so
+   Chinese text, Latin terms, and section numerals sit on one cohesive voice. */
+.prose {
+  --md-font: var(--font-sans);
+  --md-mono: var(--font-mono);
+  font-family: var(--md-font);
+  font-size: 1.03125rem;
+  line-height: 1.86;
+  letter-spacing: var(--tracking-body);
+  color: var(--mix-text-muted-88);
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+
+/* Chrome/Safari only: gives natural breathing room between CJK and Latin words. */
+@supports (text-autospace: normal) {
+  .prose { text-autospace: normal; }
+}
+
+.prose :where(p) { margin: 1.15em 0; }
+.prose :where(p:first-child) { margin-top: 0; }
+.prose :where(p:last-child) { margin-bottom: 0; }
+
+/* Unified sans headings inside prose avoid serif-numeral / serif-English clash
+   next to Chinese sans characters in technical documentation. */
+.prose :where(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-sans);
+  color: var(--fx-text);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-body);
+  line-height: var(--leading-heading);
+  text-wrap: balance;
+  scroll-margin-top: 5.5rem;
+}
+
+.prose :where(h1) {
+  margin: 2.2em 0 0.75em;
+  font-size: clamp(1.65rem, 2.8vw, 2rem);
+  font-weight: var(--weight-display);
+}
+.prose :where(h2) {
+  margin: 2.5em 0 0.9em;
+  padding-bottom: 0.45em;
+  border-bottom: 1px solid var(--line);
+  font-size: clamp(1.375rem, 2.2vw, 1.6rem);
+  font-weight: var(--weight-display);
+}
+.prose :where(h3) {
+  margin: 2em 0 0.65em;
+  font-size: clamp(1.15rem, 1.6vw, 1.28rem);
+  font-weight: var(--weight-strong);
+}
+.prose :where(h4) {
+  margin: 1.6em 0 0.5em;
+  font-size: 1.0625rem;
+  font-weight: var(--weight-strong);
+}
+.prose :where(h5, h6) {
+  margin: 1.4em 0 0.45em;
+  color: var(--fx-muted);
+  font-size: var(--type-body);
+}
+.prose :where(h1, h2, h3, h4, h5, h6):first-child { margin-top: 0; }
+
+.prose :where(h1, h2, h3, h4, h5, h6) code {
+  font-size: 0.84em;
+  font-weight: var(--weight-body);
+  padding: 0.08em 0.36em;
+  border-color: var(--line-soft);
+  vertical-align: 0.03em;
+}
+
+.prose :where(a) {
+  color: var(--accent-primary-soft);
+  font-weight: var(--weight-body);
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--rgb-accent-primary), 0.42);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  overflow-wrap: anywhere;
+  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+
+.prose :where(a:hover) { color: var(--accent-primary); text-decoration-color: currentColor; }
+
+.prose :where(strong) { color: var(--fx-text); font-weight: var(--weight-strong); }
+.prose :where(em) { color: var(--fx-text); }
+.prose :where(mark) {
+  padding: 0.06em 0.26em;
+  border-radius: 0.25rem;
+  background: rgba(var(--rgb-fx-accent), 0.18);
+  color: var(--fx-text);
+}
+.prose :where(del) { color: var(--fx-faint); text-decoration-thickness: 1px; }
+.prose :where(kbd) {
+  font-family: var(--md-mono);
+  font-size: 0.8em;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 0.35rem;
+  padding: 0.1em 0.4em;
+  background: var(--surface-soft);
+  color: var(--fx-text);
+  white-space: nowrap;
+}
+
+/* Inline code flows naturally with prose: subtle tinted surface and quiet
+   hairline border instead of a heavy wireframe box. */
+.prose :where(code):not(:where(pre *)) {
+  font-family: var(--md-mono);
+  font-size: 0.855em;
+  font-weight: var(--weight-body);
+  padding: 0.12em 0.38em;
+  border: 1px solid var(--line);
+  border-radius: 0.32rem;
+  background: var(--mix-accent-surface-7);
+  color: var(--fx-text);
+  overflow-wrap: break-word;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.prose :where(ul, ol) { margin: 1.1em 0; padding-left: 1.55em; }
+.prose :where(ul) { list-style: disc; }
+.prose :where(ol) { list-style: decimal; }
+.prose :where(li) { margin: 0.48em 0; padding-left: 0.2em; }
+.prose :where(li)::marker { color: var(--fx-faint); font-weight: var(--weight-body); }
+.prose :where(li > ul, li > ol) { margin: 0.35em 0; }
+.prose :where(ul ul) { list-style: circle; }
+.prose :where(ul ul ul) { list-style: square; }
+.prose :where(li > p) { margin: 0.4em 0; }
+.prose :where(li > p:first-child) { margin-top: 0; }
+.prose :where(li > p:last-child) { margin-bottom: 0; }
+
+.prose :where(ul.contains-task-list) {
+  padding-left: 0.25em;
+  list-style: none;
+}
+.prose :where(li.task-list-item) {
+  padding-left: 0;
+}
+.prose :where(li.task-list-item input[type='checkbox']) {
+  margin-right: 0.55em;
+  accent-color: var(--fx-accent);
+}
+
+.prose :where(blockquote) {
+  margin: 1.65em 0;
+  border-left: 3px solid var(--fx-accent);
+  border-radius: 0 0.6rem 0.6rem 0;
+  padding: 0.9em 1.2em;
+  background: var(--mix-accent-surface-4);
+  color: var(--fx-muted);
+  font-style: normal;
+}
+
+.prose :where(blockquote > :first-child) { margin-top: 0; }
+.prose :where(blockquote > :last-child) { margin-bottom: 0; }
+.prose :where(blockquote p) { margin: 0; }
+.prose :where(blockquote p + p) { margin-top: 0.65em; }
+.prose :where(blockquote strong) { color: var(--fx-text); }
+
+.prose :where(hr) { margin: 2.4em 0; border: 0; border-top: 1px solid var(--line); }
+
+/* Fenced code scrolls inside its own rounded frame instead of stretching the
+   page; the panel colours live here rather than in Shiki's inline style. */
+.prose :where(pre) {
+  margin: 1.5em 0;
+  border: 1px solid var(--code-mix-14);
+  border-radius: 0.65rem;
+  padding: 1rem 1.15rem;
+  background: var(--code-block-bg);
+  color: var(--code-block-text);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  tab-size: 2;
+}
+
+.prose :where(pre code) {
+  display: block;
+  min-width: max-content;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--md-mono);
+  font-size: var(--type-small);
+  font-weight: var(--weight-body);
+  line-height: 1.65;
+  white-space: pre;
+  overflow-wrap: normal;
+  box-decoration-break: slice;
+  -webkit-box-decoration-break: slice;
+}
+
+.prose :where(pre)::-webkit-scrollbar { height: 7px; }
+.prose :where(pre)::-webkit-scrollbar-track { background: transparent; }
+.prose :where(pre)::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(var(--rgb-code-block-text), 0.24);
+}
+
+/* A restrained edge leaves the image itself in charge of the composition. */
+.prose :where(img) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.6em auto;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+}
+
+.prose :where(p > img:only-child) { margin-block: 1.6em; }
+.prose :where(figure) { margin: 1.75em 0; }
+.prose :where(figcaption) {
+  margin-top: 0.65rem;
+  color: var(--fx-faint);
+  font-size: var(--type-small);
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Tutorial screenshots arrive as <figure> from `remark-figure-images`, already
+   carrying width/height, so the box is reserved before bytes land. */
+.prose .post-figure {
+  width: auto;
+  max-width: 100%;
+  margin: 1.85em auto;
+}
+.prose .post-figure :where(img) {
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: #0b0e17;
+  box-shadow: 0 10px 28px -18px var(--fx-shadow);
+}
+.prose .post-figure :where(figcaption) { margin-top: 0.7rem; }
+
+.lyric-block {
+  position: relative;
+  margin: 1.85em 0;
+  border-left: 2px solid var(--mix-accent-line-50);
+  padding: 0.2em 1.25em;
+  color: var(--fx-muted);
+}
+
+.lyric-block p { margin: 0.55rem 0; }
+.lyric-en,
+.lyric-ja { color: var(--accent-primary-soft); }
+.lyric-cn { color: var(--fx-faint); }
+
+/* -----------------------------------------------------------------
+   Disclosures (`:::details`)
+   `<summary>` uses `display: block` so mixed plain text and inline `<code>`
+   error strings flow cleanly without squishing into flex columns on mobile.
+   ----------------------------------------------------------------- */
+.prose details {
+  margin: 1.25rem 0;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: rgba(var(--rgb-fx-surface), 0.68);
+  overflow: hidden;
+}
+
+.prose details > summary {
+  position: relative;
+  display: block;
+  padding: 0.85rem 2.6rem 0.85rem 1.05rem;
+  color: var(--fx-text);
+  font-size: var(--type-body);
+  font-weight: var(--weight-strong);
+  line-height: 1.55;
+  overflow-wrap: break-word;
+  cursor: pointer;
+  list-style: none;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.prose details > summary::-webkit-details-marker { display: none; }
+
+.prose details > summary::after {
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  color: var(--fx-accent);
+  font-size: 1.1rem;
+  font-weight: var(--weight-body);
+  line-height: 1;
+  content: '+';
+  transform: translateY(-50%);
+  transition: transform 0.22s var(--ease);
+}
+
+.prose details[open] > summary::after { transform: translateY(-50%) rotate(45deg); }
+.prose details > summary:hover { background: rgba(var(--rgb-fx-accent), 0.06); }
+.prose details[open] > summary {
+  border-bottom: 1px solid var(--line-soft);
+  background: rgba(var(--rgb-fx-accent), 0.04);
+}
+.prose details > summary code {
+  font-weight: var(--weight-body);
+}
+.prose details > :not(summary) { margin-inline: 1.05rem; }
+.prose details > :not(summary):first-of-type { margin-top: 0.95rem; }
+.prose details > :not(summary):last-child { margin-bottom: 1rem; }
+.prose details .code-block,
+.prose details .code-tabs { margin-block: 0.9rem; }
+.prose details .code-block pre,
+.prose details .code-tabs pre { margin-block: 0; }
+.prose details > pre { margin-block: 0.9rem; }
+
+.prose figure.album-cover { margin: 1.85rem 0; text-align: center; }
+
+.prose figure.album-cover img {
+  display: block;
+  width: auto;
+  max-width: min(100%, 26rem);
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+}
+
+.prose figure.album-cover figcaption {
+  margin-top: 0.7rem;
+  color: var(--fx-faint);
+  font-size: var(--type-meta);
+  letter-spacing: var(--tracking-body);
+}
+
+/* -----------------------------------------------------------------
+   Tables — Desktop & tablet scrollable table, Mobile compact cards
+   ----------------------------------------------------------------- */
+.prose .table-wrapper {
+  position: relative;
+  margin: 1.65em 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: rgba(var(--rgb-fx-surface), 0.72);
+}
+
+.prose .table-wrapper:focus-visible {
+  outline: 2px solid var(--fx-accent);
+  outline-offset: 2px;
+}
+
+.prose .table-wrapper :where(table) {
+  width: 100%;
+  min-width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: var(--type-small);
+  line-height: 1.65;
+}
+
+/* Wide multi-column tables keep comfortable column widths and scroll
+   horizontally on desktop/tablet instead of crushing narrow columns. */
+.prose .table-wrapper[data-cols='4'] :where(table) { min-width: 38rem; }
+.prose .table-wrapper[data-cols='5'] :where(table) { min-width: 46rem; }
+.prose .table-wrapper[data-cols='6'] :where(table) { min-width: 54rem; }
+.prose .table-wrapper[data-cols='7'] :where(table) { min-width: 62rem; }
+
+.prose .table-wrapper :where(th, td) {
+  padding: 0.74em 0.95em;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.prose .table-wrapper :where(thead th) {
+  border-bottom: 1px solid var(--line);
+  background: rgba(var(--rgb-fx-text), 0.04);
+  color: var(--fx-text);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+
+.prose .table-wrapper :where(tbody tr) {
+  transition: background 0.15s ease;
+}
+
+.prose .table-wrapper :where(tbody tr:hover) {
+  background: rgba(var(--rgb-fx-accent), 0.045);
+}
+
+.prose .table-wrapper :where(tbody tr:last-child td) { border-bottom: 0; }
+.prose .table-wrapper :where(th, td):first-child { padding-left: 1.05rem; }
+.prose .table-wrapper :where(th, td):last-child { padding-right: 1.05rem; }
+
+.prose .table-wrapper :where(td:first-child) {
+  min-width: 6.5rem;
+  color: var(--fx-text);
+}
+.prose .table-wrapper :where(td a) {
+  white-space: nowrap;
+}
+.prose .table-wrapper :where(td code) {
+  font-size: 0.84em;
+}
+
+.prose .table-wrapper::-webkit-scrollbar { height: 7px; }
+.prose .table-wrapper::-webkit-scrollbar-track { background: transparent; }
+.prose .table-wrapper::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(var(--rgb-fx-text), 0.18);
+}
+
+/* -----------------------------------------------------------------
+   Mobile reading & compact responsive table cards (<= 720px)
+   ----------------------------------------------------------------- */
+@media (max-width: 720px) {
+  .prose {
+    font-size: var(--type-body);
+    line-height: 1.78;
+  }
+
+  .prose :where(p) { margin: 1em 0; }
+
+  .prose :where(h1, h2, h3, h4, h5, h6) {
+    scroll-margin-top: 4.75rem;
+    text-wrap: pretty;
+  }
+  .prose :where(h2) { margin: 2em 0 0.72em; padding-bottom: 0.35em; font-size: 1.325rem; }
+  .prose :where(h3) { margin: 1.65em 0 0.55em; font-size: 1.125rem; }
+  .prose :where(h4) { margin: 1.4em 0 0.45em; font-size: 1.025rem; }
+
+  .prose :where(ul, ol) { padding-left: 1.3em; }
+  .prose :where(li > ul, li > ol) { padding-left: 1.15em; }
+  .prose :where(li) { margin: 0.38em 0; padding-left: 0.1em; }
+
+  .prose :where(blockquote) {
+    margin: 1.35em 0;
+    padding: 0.78em 0.95em;
+  }
+
+  .prose :where(pre) {
+    padding: 0.82rem 0.9rem;
+    border-radius: 0.55rem;
+  }
+  .prose :where(pre code) {
+    font-size: 0.8125rem;
+    line-height: 1.6;
+  }
+
+  .prose .lyric-block {
+    margin: 1.5em 0;
+    padding: 0.1em 0.95em;
+  }
+
+  .prose details {
+    margin: 0.95rem 0;
+    border-radius: 0.65rem;
+  }
+  .prose details > summary {
+    padding: 0.78rem 2.35rem 0.78rem 0.88rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .prose details > summary::after { right: 0.85rem; }
+  .prose details > :not(summary) { margin-inline: 0.88rem; }
+  .prose details > :not(summary):first-of-type { margin-top: 0.8rem; }
+  .prose details > :not(summary):last-child { margin-bottom: 0.85rem; }
+
+  /* Compact stacked cards for standard Markdown tables on phones: every row
+     becomes a scannable card without excessive vertical bloat. */
+  .prose .table-wrapper[data-responsive='cards'] {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .prose .table-wrapper[data-responsive='cards'] :where(table) {
+    display: block;
+    min-width: 0;
+    width: 100%;
+    font-size: 0.875rem;
+    line-height: 1.58;
+  }
+
+  .prose .table-wrapper[data-responsive='cards'] :where(thead) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .prose .table-wrapper[data-responsive='cards'] :where(tbody) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .prose .table-wrapper[data-responsive='cards'] :where(tbody tr) {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 0.7rem;
+    padding: 0.72rem 0.9rem;
+    background: rgba(var(--rgb-fx-surface), 0.78);
+  }
+
+  .prose .table-wrapper[data-responsive='cards'] :where(tbody tr:hover) {
+    background: rgba(var(--rgb-fx-surface), 0.78);
+  }
+
+  .prose .table-wrapper[data-responsive='cards'] :where(td) {
+    display: block;
+    min-width: 0;
+    padding: 0.34rem 0;
+    border-bottom: 1px solid var(--line-soft);
+    text-align: left;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .prose .table-wrapper[data-responsive='cards'] :where(td:first-child) {
+    padding: 0 0 0.45rem;
+    margin-bottom: 0.1rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--fx-text);
+    font-size: 0.9375rem;
+    font-weight: var(--weight-strong);
+  }
+
+  .prose .table-wrapper[data-responsive='cards'] :where(td:last-child) {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .prose .table-wrapper[data-responsive='cards'] :where(td)::before {
+    content: attr(data-label);
+    display: inline-block;
+    margin-right: 0.5rem;
+    color: var(--fx-faint);
+    font-size: 0.72rem;
+    font-weight: var(--weight-strong);
+    line-height: 1.35;
+    vertical-align: baseline;
+  }
+
+  .prose .table-wrapper[data-responsive='cards'] :where(td:first-child)::before {
+    display: block;
+    margin-right: 0;
+    margin-bottom: 0.12rem;
+  }
+
+  .prose .table-wrapper[data-responsive='cards'] :where(td[data-label=''])::before {
+    display: none;
+  }
+
+  .prose .table-wrapper[data-responsive='cards'] :where(td a) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Fallback for complex tables (colspan/rowspan or no thead): clean horizontal
+     scrolling instead of squishing columns. */
+  .prose .table-wrapper:not([data-responsive='cards']) :where(table) {
+    min-width: 34rem;
+  }
+  .prose .table-wrapper:not([data-responsive='cards']) :where(th, td) {
+    padding: 0.62em 0.72em;
+  }
+}

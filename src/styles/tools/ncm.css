@@ -1,0 +1,204 @@
+.ncm-shell {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 920px;
+  margin-inline: auto;
+}
+.ncm-intro {
+  display: grid;
+  gap: 1.25rem;
+  border-color: rgba(var(--rgb-primary), 0.18);
+  background: linear-gradient(135deg, rgba(var(--rgb-primary), 0.08), rgba(var(--rgb-base-100), 0.92) 56%);
+}
+.ncm-eyebrow {
+  margin: 0;
+  /* The full-strength accent, not an 84% wash of it: the wash measured 3.73:1 on
+   the light theme's white panel, where 4.5:1 is the floor for 12px text. */
+  color: var(--fx-accent-soft);
+  font-size: var(--type-meta);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-body);
+  text-transform: uppercase;
+}
+.ncm-title,
+.ncm-section-title {
+  margin: .35rem 0 0;
+  color: rgba(var(--rgb-base-content), 0.94);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-body);
+}
+.ncm-title { font-size: clamp(1.35rem, 3vw, 2rem); }
+.ncm-section-title { font-size: var(--type-lead); }
+.ncm-copy {
+  max-width: 700px;
+  margin: .8rem 0 0;
+  color: rgba(var(--rgb-base-content), 0.7);
+  line-height: 1.8;
+}
+.ncm-copy code {
+  border: 1px solid rgba(var(--rgb-base-content), 0.12);
+  border-radius: .4rem;
+  background: rgba(var(--rgb-base-200), 0.72);
+  padding: .1rem .35rem;
+  font-size: .86em;
+}
+.ncm-card { overflow: hidden; }
+.ncm-result-actions { display: flex; align-items: center; gap: 0.85rem; }
+.ncm-download-all {
+  border: 1px solid rgba(var(--rgb-primary), 0.4);
+  border-radius: 999px;
+  padding: .34rem .72rem;
+}
+.ncm-download-all:hover:not(:disabled) { background: rgba(var(--rgb-primary), 0.12); text-decoration: none; }
+.ncm-download-all:disabled { cursor: progress; opacity: .7; text-decoration: none; }
+.ncm-section-head,
+.ncm-list-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.ncm-status {
+  border: 1px solid rgba(var(--rgb-base-content), 0.1);
+  border-radius: 999px;
+  padding: .38rem .65rem;
+  color: rgba(var(--rgb-base-content), 0.7);
+  font-size: var(--type-meta);
+  font-weight: var(--weight-display);
+  white-space: nowrap;
+}
+.ncm-status[data-tone="success"] { border-color: rgba(var(--rgb-success), 0.3); color: var(--color-success); }
+.ncm-status[data-tone="warning"] { border-color: rgba(var(--rgb-warning), 0.3); color: var(--color-warning); }
+.ncm-status[data-tone="loading"] { border-color: rgba(var(--rgb-primary), 0.3); color: var(--color-primary); }
+.ncm-dropzone {
+  display: grid;
+  place-items: center;
+  gap: .55rem;
+  margin-top: 1.25rem;
+  min-height: 220px;
+  border: 2px dashed rgba(var(--rgb-primary), 0.32);
+  border-radius: 1.35rem;
+  background: linear-gradient(180deg, rgba(var(--rgb-base-200), 0.62), rgba(var(--rgb-base-100), 0.5));
+  color: rgba(var(--rgb-base-content), 0.68);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color .2s, background .2s, transform .2s;
+}
+.ncm-dropzone:hover,
+.ncm-dropzone:focus-visible,
+.ncm-dropzone[data-active="true"] {
+  border-color: rgba(var(--rgb-primary), 0.78);
+  background: rgba(var(--rgb-primary), 0.08);
+  outline: none;
+  transform: translateY(-2px);
+}
+.ncm-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 1rem;
+  background: rgba(var(--rgb-primary), 0.12);
+  /* A 1.8rem glyph: still text-sized for contrast purposes, and the raw accent
+     measured 2.73:1 here. */
+  color: var(--fx-accent-soft);
+  font-size: 1.8rem;
+  font-weight: var(--weight-display);
+}
+.ncm-drop-title { color: rgba(var(--rgb-base-content), 0.9); font-size: var(--type-body); font-weight: var(--weight-display); }
+.ncm-drop-copy { font-size: var(--type-small); }
+.ncm-drop-action {
+  margin-top: .2rem;
+  border-radius: .7rem;
+  background: var(--color-primary);
+  padding: .55rem .85rem;
+  color: var(--color-primary-content);
+  font-size: var(--type-small);
+  font-weight: var(--weight-display);
+}
+.ncm-list { margin-top: 1.25rem; }
+.ncm-list-head h3 { margin: 0; font-size: var(--type-small); font-weight: var(--weight-display); }
+.ncm-list ul { display: grid; gap: .55rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+.ncm-file-item {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  border: 1px solid rgba(var(--rgb-base-content), 0.1);
+  border-radius: .85rem;
+  padding: .7rem .8rem;
+}
+.ncm-file-name { min-width: 0; flex: 1; overflow: hidden; color: rgba(var(--rgb-base-content), 0.82); font-size: var(--type-small); font-weight: var(--weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.ncm-file-size { color: rgba(var(--rgb-base-content), 0.7); font-size: var(--type-meta); white-space: nowrap; }
+.ncm-remove-button,
+.ncm-link-button {
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  font-size: var(--type-meta);
+  font-weight: var(--weight-display);
+}
+.ncm-remove-button:hover,
+.ncm-link-button:hover { text-decoration: underline; }
+.ncm-remove-button:disabled,
+.ncm-link-button:disabled { cursor: not-allowed; opacity: .5; }
+.ncm-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  border-top: 1px solid rgba(var(--rgb-base-content), 0.1);
+  padding-top: 1rem;
+}
+.ncm-checkbox { display: flex; align-items: flex-start; gap: .7rem; cursor: pointer; }
+.ncm-checkbox input { margin-top: .2rem; accent-color: var(--color-primary); }
+.ncm-checkbox span { display: grid; gap: .18rem; }
+.ncm-checkbox strong { font-size: var(--type-small); }
+.ncm-checkbox small { color: rgba(var(--rgb-base-content), 0.7); font-size: var(--type-meta); line-height: 1.5; }
+.ncm-primary-button,
+.ncm-download-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  border: 0;
+  border-radius: .8rem;
+  font-size: var(--type-small);
+  font-weight: var(--weight-display);
+  transition: transform .2s, opacity .2s, background .2s;
+}
+.ncm-primary-button {
+  width: 100%;
+  margin-top: 1.25rem;
+  background: var(--color-primary);
+  padding: .8rem 1rem;
+  color: var(--color-primary-content);
+  cursor: pointer;
+}
+.ncm-primary-button:hover:not(:disabled) { transform: translateY(-1px); }
+.ncm-primary-button:disabled { cursor: not-allowed; opacity: .42; }
+.ncm-results { display: grid; gap: .75rem; margin-top: 1.25rem; }
+.ncm-empty { display: grid; place-items: center; gap: .5rem; min-height: 150px; border: 1px dashed rgba(var(--rgb-base-content), 0.12); border-radius: 1rem; color: rgba(var(--rgb-base-content), 0.7); text-align: center; }
+.ncm-empty span { font-size: 1.8rem; }
+.ncm-empty p { margin: 0; font-size: var(--type-small); }
+.ncm-result-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .7fr) auto; align-items: center; gap: 1rem; border: 1px solid rgba(var(--rgb-base-content), 0.1); border-radius: 1rem; padding: .9rem; }
+.ncm-result-meta { min-width: 0; }
+.ncm-result-meta h3,
+.ncm-result-error h3 { margin: 0; overflow: hidden; color: rgba(var(--rgb-base-content), 0.86); font-size: var(--type-small); font-weight: var(--weight-display); text-overflow: ellipsis; white-space: nowrap; }
+.ncm-result-meta p,
+.ncm-result-error p { margin: .3rem 0 0; color: rgba(var(--rgb-base-content), 0.7); font-size: var(--type-meta); }
+.ncm-result-item audio { width: 100%; height: 34px; }
+.ncm-download-button { background: rgba(var(--rgb-primary), 0.12); padding: .55rem .75rem; color: var(--color-primary); text-decoration: none; white-space: nowrap; }
+.ncm-download-button:hover { background: rgba(var(--rgb-primary), 0.2); }
+.ncm-result-error { grid-template-columns: 1fr; border-color: rgba(var(--rgb-error), 0.25); }
+.ncm-result-error h3 { color: var(--color-error); }
+.ncm-back-link { width: fit-content; margin: .25rem auto 0; color: rgba(var(--rgb-base-content), 0.7); font-size: var(--type-small); font-weight: var(--weight-display); text-decoration: none; }
+.ncm-back-link:hover { color: var(--color-primary); }
+@media (max-width: 720px) {
+  .ncm-section-head,
+  .ncm-options { align-items: flex-start; flex-direction: column; }
+  .ncm-result-actions { flex-wrap: wrap; }
+  .ncm-result-item { grid-template-columns: 1fr; }
+  .ncm-download-button { width: 100%; }
+}

@@ -1,0 +1,32 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import EmptyState from '../../components/ui/EmptyState.astro';
+import ContentCard from '../../components/ui/ContentCard.astro';
+import { formatDate } from '../../lib/date';
+import { getTagGroups } from '../../lib/taxonomy';
+import { tagPath } from '../../config/routes';
+
+const groups = await getTagGroups();
+---
+
+<BaseLayout title="标签" description="按主题浏览文章。">
+  <div class="site-frame page-shell">
+    <PageHeader label="Tags" title="标签" description="按主题浏览文章。" />
+    {groups.length === 0 ? <EmptyState message="还没有标签。" /> : (
+      <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {groups.map((group, index) => (
+          <div style={`--reveal-delay:${index * 45}ms`}>
+            <ContentCard
+              href={tagPath(group.name)}
+              title={`#${group.name}`}
+              description={group.posts[0].data.title}
+              meta={`${group.posts.length} 篇 · 更新 ${formatDate(group.posts[0].data.updatedDate ?? group.posts[0].data.date)}`}
+              headingTag="h2"
+            />
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+</BaseLayout>

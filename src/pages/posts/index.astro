@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/blog/PostCard.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import EmptyState from '../../components/ui/EmptyState.astro';
+import { STAGGER } from '../../config/ui';
+import { getPublishedPosts } from '../../lib/content';
+
+const posts = await getPublishedPosts();
+---
+
+<BaseLayout title="文章" description="全部文章列表。">
+  <div class="site-frame page-shell">
+    <PageHeader
+      label="Posts"
+      title="文章"
+    />
+
+    {posts.length === 0 ? (
+      <EmptyState message="还没有文章哦" />
+    ) : (
+      <div class="grid gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {posts.map((post, i) => (
+          <div style={`--reveal-delay:${STAGGER.LIST_START + i * STAGGER.LIST_STEP}ms`}>
+            <PostCard post={post} headingTag="h2" />
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+</BaseLayout>

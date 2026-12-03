@@ -1,0 +1,37 @@
+{
+    "name": "blog",
+    "type": "module",
+    "version": "0.0.1",
+    "scripts": {
+        "dev": "astro dev",
+        "build": "astro build",
+        "preview": "astro preview",
+        "check": "astro check",
+        "new:post": "node scripts/new-post.mjs",
+        "new:thought": "node scripts/new-thought.mjs",
+        "new:project": "node scripts/new-project.mjs",
+        "validate:content": "node scripts/validate-content.mjs",
+        "smoke": "node scripts/smoke.mjs",
+        "compat:audit": "node scripts/compat-audit.mjs",
+        "perf:audit": "node scripts/perf-audit.mjs",
+        "test:highlight": "node scripts/check-syntax-palette.mjs",
+        "test:cache": "node --test scripts/sw-cache.test.mjs",
+        "perf:frames": "node scripts/perf/bga-frames.mjs",
+        "dist:fingerprint": "node scripts/dist-fingerprint.mjs"
+    },
+    "dependencies": {
+        "astro": "^5.0.0",
+        "ncmdump-js": "0.0.3"
+    },
+    "devDependencies": {
+        "@astrojs/check": "^0.9.9",
+        "@astrojs/rss": "^4.0.11",
+        "@astrojs/sitemap": "^3.4.1",
+        "@resvg/resvg-js": "^2.6.2",
+        "remark-directive": "3",
+        "satori": "^0.33.5",
+        "shiki": "3.23.0",
+        "typescript": "^5.9.3"
+    },
+    "packageManager": "pnpm@9.15.4"
+}

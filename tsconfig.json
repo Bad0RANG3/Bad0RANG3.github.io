@@ -1,0 +1,11 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "strictNullChecks": true
+  },
+  // Scratch space: `.verify/` holds fingerprint baselines and A/B builds, `tmp/`
+  // holds the one-off probes used to measure them. Both are gitignored and never
+  // shipped, so type-checking them only buries a real hint from `src/` under a
+  // pile of unused-variable warnings about throwaway scripts.
+  "exclude": ["dist", ".verify", "tmp", "node_modules"]
+}

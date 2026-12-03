@@ -1,0 +1,35 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/blog/PostCard.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import EmptyState from '../../components/ui/EmptyState.astro';
+import { getAllTags, getPostsByTag } from '../../lib/taxonomy';
+
+export async function getStaticPaths() {
+  const tags = await getAllTags();
+  // Hand the raw tag over as a prop: re-decoding the route param would throw
+  // (or silently change the tag) for names containing `%`.
+  return tags.map((tag) => ({ params: { tag }, props: { tag } }));
+}
+
+const { tag } = Astro.props;
+const posts = await getPostsByTag(tag);
+---
+
+<BaseLayout title={`标签：${tag}`} description={`查看与 ${tag} 相关的文章。`}>
+  <div class="site-frame page-shell">
+    <PageHeader
+      label="Tag"
+      title={`#${tag}`}
+    />
+    {posts.length === 0 ? (
+      <EmptyState message="暂无文章" />
+    ) : (
+      <div class="grid gap-5 sm:gap-6 md:grid-cols-2 xl:grid-cols-3">
+        {posts.map((p, i) => (
+          <div style={`--reveal-delay:${i * 70}ms`}><PostCard post={p} headingTag="h2" /></div>
+        ))}
+      </div>
+    )}
+  </div>
+</BaseLayout>

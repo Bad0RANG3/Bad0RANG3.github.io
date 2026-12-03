@@ -1,0 +1,85 @@
+name: Content and build checks
+
+# Pull requests only. A push to `main` already runs check, validate, build,
+# smoke and both audits inside deploy.yml, and building the same commit twice
+# per push (once here, once for Pages) bought nothing but runner minutes. The
+# project-base job below runs on every pull request, which is where a base-path
+# regression has to be caught before it reaches `main`.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Validate, check, build, and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Validate content
+        run: pnpm validate:content
+      - name: Astro check
+        run: pnpm check
+      - name: Service worker cache tests
+        run: pnpm test:cache
+      - name: Build static site
+        run: pnpm build
+      - name: Smoke test build output
+        run: pnpm smoke
+      - name: Syntax palette check
+        run: pnpm test:highlight
+      - name: Performance budget audit
+        run: pnpm perf:audit
+      - name: Browser compatibility audit
+        run: pnpm compat:audit
+
+  # The project-Pages check runs as its own job on purpose. Building twice in one
+  # checkout flips the config digest, so the second `astro build` logs "Astro
+  # config changed", clears its content store mid-run and re-syncs into empty
+  # collections: the runner then emitted 15 pages instead of 89 and smoke failed
+  # on every missing post route, while the same sequence passed locally. A fresh
+  # job creates the store under the same config that reads it, which is also how
+  # a real project-Pages deployment builds.
+  project-base:
+    name: Validate a project Pages base path
+    runs-on: ubuntu-latest
+    env:
+      BASE_PATH: /project-pages/
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build static site with the project base
+        run: pnpm build
+      - name: Smoke test the project-base build
+        run: pnpm smoke -- --base=/project-pages/
+      - name: Performance budget audit
+        run: pnpm perf:audit

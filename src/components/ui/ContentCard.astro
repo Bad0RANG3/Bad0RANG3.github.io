@@ -1,0 +1,55 @@
+---
+import { withBase } from '../../lib/urls';
+import { isLatinOnly } from '../../lib/text';
+import Icon from '../icons/Icon.astro';
+
+type CardTone = 'default' | 'teal' | 'coral' | 'citrus';
+
+interface Props {
+  href: string;
+  title: string;
+  description: string;
+  label?: string;
+  meta?: string;
+  icon?: string;
+  tone?: CardTone;
+  headingTag?: 'h2' | 'h3';
+}
+
+const {
+  href,
+  title,
+  description,
+  label,
+  meta,
+  icon,
+  tone = 'default',
+  headingTag = 'h3',
+} = Astro.props;
+const Heading = headingTag;
+---
+
+<a href={withBase(href)} class="content-card group block h-full reveal">
+  <article
+    class:list={[
+      'profile-card hard-card flex h-full flex-col rounded-[1.5rem] bg-base-100/90 p-5 sm:p-6',
+      tone === 'teal' && 'hard-card-teal',
+      tone === 'citrus' && 'hard-card-citrus',
+      tone === 'coral' && 'hard-card-coral',
+    ]}
+  >
+    {(icon || label) && <div class="content-card-top flex min-h-8 items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        {icon && <span class="card-emoji flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-base-content/10 bg-base-200 text-xl">{icon}</span>}
+        {label && <p class:list={['eyebrow', isLatinOnly(label) && 'eyebrow-latin']}>{label}</p>}
+      </div>
+      <Icon name="arrow-up-right" class="card-arrow h-4 w-4" />
+    </div>}
+
+    <Heading class:list={['content-card-title text-xl font-bold leading-tight text-base-content transition-colors group-hover:text-primary sm:text-2xl', (icon || label) && 'mt-5']}>
+      {title}
+    </Heading>
+    <p class="content-card-description mt-3 line-clamp-3 text-sm leading-7 text-base-content/80">{description}</p>
+    {meta && <p class="content-card-meta mt-auto pt-6 text-xs font-bold text-base-content/70">{meta}</p>}
+  </article>
+</a>

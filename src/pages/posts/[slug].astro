@@ -1,0 +1,293 @@
+---
+import '../../styles/prose.css';
+import '../../styles/article.css';
+import { withBase, withBaseSrcSet } from '../../lib/urls';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostMeta from '../../components/blog/PostMeta.astro';
+import TagList from '../../components/blog/TagList.astro';
+import ArticleTools from '../../components/blog/ArticleTools.astro';
+import ArticleEnhancements from '../../components/blog/ArticleEnhancements.astro';
+import Comments from '../../components/blog/Comments.astro';
+import PostCard from '../../components/blog/PostCard.astro';
+import Icon from '../../components/icons/Icon.astro';
+import { STAGGER } from '../../config/ui';
+import { ROUTES, postPath, seriesPath } from '../../config/routes';
+import { getPublishedPosts, getPostReadingMinutes, getPostWordCount } from '../../lib/content';
+import { formatDate } from '../../lib/date';
+import { getPublicImageSize, imageSrcSet } from '../../lib/images';
+import { isOgAvailable, ogImagePath } from '../../lib/og';
+import type { MarkdownHeading } from 'astro';
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  return posts.map((post, index) => ({
+    params: { slug: post.slug },
+    props: {
+      post,
+      previous: posts[index + 1],
+      next: posts[index - 1],
+      seriesPosts: post.data.series
+        ? posts
+          .filter((item) => item.data.series === post.data.series)
+          .sort((a, b) => (a.data.seriesOrder ?? 999) - (b.data.seriesOrder ?? 999))
+        : [],
+      // Up to three posts ranked by shared tags (plus a small bonus for the same
+      // category). Series siblings already have their own navigation block.
+      related: posts
+        .filter((item) => item.slug !== post.slug && !(post.data.series && item.data.series === post.data.series))
+        .map((item) => ({
+          item,
+          score: item.data.tags.filter((tag) => post.data.tags.includes(tag)).length * 2
+            + (post.data.category && item.data.category === post.data.category ? 1 : 0),
+        }))
+        .filter(({ score }) => score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3)
+        .map(({ item }) => item),
+    },
+  }));
+}
+
+const { post, previous, next, seriesPosts, related } = Astro.props;
+const rendered = await post.render();
+const { Content, headings: renderedHeadings } = rendered;
+const readingMinutes = getPostReadingMinutes(post);
+const wordCount = getPostWordCount(post);
+const headings = (renderedHeadings ?? []).filter((heading: MarkdownHeading) => heading.depth >= 2 && heading.depth <= 3);
+const seriesIndex = seriesPosts.findIndex((item) => item.slug === post.slug);
+const coverSize = getPublicImageSize(post.data.cover);
+const coverSrcSet = withBaseSrcSet(imageSrcSet(post.data.cover, [480, 736]));
+// Posts without a cover share a generated title card when one was built.
+const shareImage = post.data.cover ?? (await isOgAvailable() ? ogImagePath(post.slug) : undefined);
+const seriesPrevious = seriesIndex > 0 ? seriesPosts[seriesIndex - 1] : undefined;
+const seriesNext = seriesIndex >= 0 ? seriesPosts[seriesIndex + 1] : undefined;
+---
+
+<BaseLayout
+  title={post.data.title}
+  description={post.data.description}
+  ogImage={shareImage}
+  type="article"
+  publishedTime={post.data.date.toISOString()}
+  modifiedTime={post.data.updatedDate?.toISOString()}
+  canonical={post.data.canonical}
+  noindex={post.data.noindex}
+  lang={post.data.lang}
+  articleSection={post.data.category}
+  keywords={post.data.tags}
+  ogImageAlt={post.data.coverAlt}
+  breadcrumbs={[
+    { name: '首页', path: '/' },
+    { name: '文章', path: '/posts/' },
+    { name: post.data.title, path: postPath(post.slug) },
+  ]}
+>
+  <ArticleEnhancements />
+  <article
+    data-article
+    data-slug={post.slug}
+    class:list={[
+      'site-frame page-shell article-page',
+      headings.length > 0 && 'has-outline',
+      post.data.category === '资源清单' && 'is-wide-doc',
+    ]}
+  >
+    <header class="article-header">
+      <div class="article-kicker reveal">
+        <a href={withBase(ROUTES.POSTS)} class="article-back">
+          <Icon name="arrow-left" class="h-3.5 w-3.5" />
+          <span>文章</span>
+        </a>
+        {post.data.category && (
+          <>
+            <span class="article-kicker__sep" aria-hidden="true">/</span>
+            <span class="article-category">{post.data.category}</span>
+          </>
+        )}
+        {post.data.series && (
+          <a href={withBase(seriesPath(post.data.series))} class="chip-teal article-series-pill">
+            系列：{post.data.series}
+          </a>
+        )}
+      </div>
+
+      <h1 class="reveal article-title" style={`--reveal-delay:${STAGGER.POST_HEADING}ms`}>{post.data.title}</h1>
+
+      <div class="article-meta-stack">
+        <div class="article-meta-bar reveal" style={`--reveal-delay:${STAGGER.POST_META}ms`}>
+          <div class="article-meta-primary">
+            <PostMeta date={post.data.date} updatedDate={post.data.updatedDate} long />
+            <div class="article-reading-meta">
+              <span>约 {readingMinutes} 分钟</span>
+              <span class="article-meta-dot" aria-hidden="true">·</span>
+              <span>{wordCount.toLocaleString('zh-CN')} 字</span>
+              {post.data.difficulty && (
+                <>
+                  <span class="article-meta-dot" aria-hidden="true">·</span>
+                  <span>难度：{post.data.difficulty}</span>
+                </>
+              )}
+            </div>
+          </div>
+          <ArticleTools slug={post.slug} title={post.data.title} />
+        </div>
+
+        {(post.data.audience || post.data.verifiedDate || post.data.hasCode || post.data.hasDownload) && (
+          <div class="article-brief">
+            {post.data.audience && <div class="article-brief__item"><strong>适合读者</strong><span>{post.data.audience}</span></div>}
+            {post.data.verifiedDate && <div class="article-brief__item"><strong>最后验证</strong><span>{formatDate(post.data.verifiedDate)}</span></div>}
+            {post.data.hasCode && <div class="article-brief__badge">✓ 含源码或配置示例</div>}
+            {post.data.hasDownload && <div class="article-brief__badge">✓ 含可直接使用的文件</div>}
+          </div>
+        )}
+
+        {post.data.tags.length > 0 && (
+          <div class="article-tags reveal" style={`--reveal-delay:${STAGGER.POST_TAGS}ms`}>
+            <TagList tags={post.data.tags} />
+          </div>
+        )}
+      </div>
+      <div class="rule-hairline article-header-rule"></div>
+    </header>
+
+    {post.data.cover && (
+      <figure class="article-cover-frame reveal" style={`--reveal-delay:${STAGGER.POST_COVER}ms`}>
+        <img
+          src={withBase(post.data.cover)}
+          srcset={coverSrcSet}
+          sizes="(max-width: 768px) 100vw, 48rem"
+          alt={post.data.coverAlt ?? post.data.title}
+          width={coverSize?.width}
+          height={coverSize?.height}
+          class="article-cover"
+          fetchpriority="high"
+          decoding="async"
+        />
+      </figure>
+    )}
+
+    <div class:list={['article-layout', headings.length > 0 && 'has-toc']}>
+      {headings.length > 0 && (
+        <aside class="article-toc not-prose" aria-label="文章目录">
+          <div class="article-toc__head">
+            <p class="eyebrow article-toc__title">目录</p>
+            <span class="article-toc__progress" data-toc-progress aria-hidden="true">0%</span>
+          </div>
+          <nav class="article-toc__nav" data-toc-scroll>
+            <ol class="article-toc__list" data-toc-source>
+              {headings.map((heading) => (
+                <li class:list={[heading.depth === 3 && 'is-sub']}>
+                  <a href={`#${heading.slug}`} data-toc-link={heading.slug}>{heading.text}</a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </aside>
+      )}
+      {headings.length > 0 && (
+        <details class="article-toc-mobile not-prose" data-mobile-toc>
+          <summary>
+            <span class="article-toc-mobile__label">
+              <Icon name="list" class="h-4 w-4 shrink-0" />
+              <span class="article-toc-mobile__title">目录</span>
+              <span class="article-toc-mobile__count">共 {headings.length} 节</span>
+            </span>
+            <span class="article-toc-mobile__current" data-toc-current></span>
+          </summary>
+          <nav aria-label="文章目录">
+            <ol>
+              {headings.map((heading) => (
+                <li class:list={[heading.depth === 3 && 'is-sub']}>
+                  <a href={`#${heading.slug}`} data-toc-link={heading.slug} data-mobile-toc-link>{heading.text}</a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </details>
+      )}
+      <div data-article-body class:list={['reveal prose max-w-none', post.data.category === '资源清单' && 'prose-resource-list']} style={`--reveal-delay:${STAGGER.POST_CONTENT}ms`}>
+        <Content />
+      </div>
+    </div>
+
+    {headings.length > 0 && (
+      <>
+        <button
+          type="button"
+          class="toc-fab not-prose"
+          data-toc-open
+          aria-controls="article-toc-drawer"
+          aria-expanded="false"
+          aria-label="打开文章目录"
+        >
+          <Icon name="list" class="h-4 w-4 shrink-0" />
+          <span>目录</span>
+          <span class="toc-fab__pct" data-toc-progress aria-hidden="true">0%</span>
+        </button>
+
+        <dialog id="article-toc-drawer" class="toc-drawer not-prose" data-toc-drawer aria-label="文章目录">
+          <div class="toc-drawer__panel">
+            <div class="toc-drawer__handle" aria-hidden="true"></div>
+            <div class="toc-drawer__head">
+              <div class="toc-drawer__heading">
+                <span class="toc-drawer__title">文章目录</span>
+                <span class="toc-drawer__meta">共 {headings.length} 节 · <span data-toc-progress>0%</span></span>
+              </div>
+              <button type="button" class="toc-drawer__close" data-toc-close aria-label="关闭目录">
+                <Icon name="close" class="h-4 w-4" />
+              </button>
+            </div>
+            <nav class="toc-drawer__nav" data-toc-drawer-nav aria-label="文章目录"></nav>
+          </div>
+        </dialog>
+      </>
+    )}
+
+    {post.data.series && seriesPosts.length > 0 && (
+      <section class="article-series-box" aria-labelledby="series-navigation-title">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="eyebrow">系列进度</p>
+            <h2 id="series-navigation-title" class="mt-2 text-xl font-bold">{post.data.series}</h2>
+          </div>
+          <span class="chip-signal">第 {seriesIndex + 1} / {seriesPosts.length} 篇</span>
+        </div>
+        <div class="mt-4 h-2 overflow-hidden rounded-full bg-base-100/80">
+          <div class="h-full rounded-full bg-primary" style={`width:${((seriesIndex + 1) / seriesPosts.length) * 100}%`}></div>
+        </div>
+        <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-between">
+          {seriesPrevious ? <a href={withBase(postPath(seriesPrevious.slug))} class="text-sm font-bold text-base-content/80 hover:text-primary">← 上一篇：{seriesPrevious.data.title}</a> : <span class="text-sm text-base-content/70">已经是系列第一篇</span>}
+          {seriesNext ? <a href={withBase(postPath(seriesNext.slug))} class="text-sm font-bold text-base-content/80 hover:text-primary sm:text-right">下一篇：{seriesNext.data.title} →</a> : <span class="text-sm text-base-content/70 sm:text-right">已经是系列最后一篇</span>}
+        </div>
+      </section>
+    )}
+
+    <div class="article-after">
+      {(previous || next) && (
+        <nav class="article-pager" aria-label="文章导航">
+          {previous ? (
+            <a href={withBase(postPath(previous.slug))} class="hard-card article-pager__card">
+              <span class="eyebrow">← 上一篇</span>
+              <strong class="article-pager__title">{previous.data.title}</strong>
+            </a>
+          ) : <span aria-hidden="true" />}
+          {next ? (
+            <a href={withBase(postPath(next.slug))} class="hard-card article-pager__card article-pager__card--next">
+              <span class="eyebrow">下一篇 →</span>
+              <strong class="article-pager__title">{next.data.title}</strong>
+            </a>
+          ) : <span aria-hidden="true" />}
+        </nav>
+      )}
+
+      {related.length > 0 && (
+        <section class="article-related" aria-labelledby="related-title">
+          <h2 id="related-title" class="article-section-title">相关文章</h2>
+          <div class="grid gap-5 md:grid-cols-3">{related.map((item) => <PostCard post={item} />)}</div>
+        </section>
+      )}
+
+      <div class="article-comments"><Comments /></div>
+    </div>
+  </article>
+</BaseLayout>

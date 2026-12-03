@@ -1,0 +1,72 @@
+name: Deploy Astro site to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check
+        run: pnpm check
+      - name: Service worker cache tests
+        run: pnpm test:cache
+      - name: Validate content
+        run: pnpm validate:content
+      - name: Build
+        run: pnpm build
+      - name: Smoke test build output
+        run: pnpm smoke
+      # These three used to run only in ci.yml, which no longer listens on `main`;
+      # a push to the deployed branch is exactly where the budget regressions
+      # that matter would land — including a palette that drifts from Shiki and
+      # ships quietly recoloured code.
+      - name: Syntax palette check
+        run: pnpm test:highlight
+      - name: Performance budget audit
+        run: pnpm perf:audit
+      - name: Browser compatibility audit
+        run: pnpm compat:audit
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './dist'
+
+  deploy:
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

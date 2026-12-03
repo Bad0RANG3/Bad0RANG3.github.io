@@ -1,0 +1,16 @@
+---
+interface Props {
+  slug: string;
+  title?: string;
+}
+const { slug, title } = Astro.props;
+---
+
+<div class="article-tools not-prose" data-article-tools data-slug={slug} data-title={title}>
+  <button type="button" class="article-tool-btn" data-bookmark aria-pressed="false">
+    <span class="article-tool-btn__icon" aria-hidden="true">☆</span><span data-bookmark-label>收藏</span>
+  </button>
+  <button type="button" class="article-tool-btn" data-share-link>
+    <span class="article-tool-btn__icon" aria-hidden="true">↗</span><span data-copy-link-label>分享</span>
+  </button>
+</div>
