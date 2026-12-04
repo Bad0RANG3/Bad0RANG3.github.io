@@ -30,4 +30,14 @@ export const tools: Tool[] = [
       tags: ['网易云音乐', 'NCM', '音频'],
     },
   },
+  {
+    slug: 'model-viewer',
+    name: '模型查看器',
+    icon: '◇',
+    description: '生死狙击猫女特工：黑白双版 3D 模型，HD 精修与原版实时对照。',
+    search: {
+      body: '生死狙击 4399 猫女特工 cia_girl 3D 模型 查看器 骨骼 蒙皮 超分 细分 glTF WebGL 逆向',
+      tags: ['3D', '模型', '生死狙击'],
+    },
+  },
 ];

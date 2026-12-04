@@ -1,4 +1,5 @@
 import { defineConfig } from 'astro/config';
+import { fileURLToPath } from 'node:url';
 import sitemap from '@astrojs/sitemap';
 import remarkDirective from 'remark-directive';
 import remarkMarkdownComponents from './plugins/remark-markdown-components.mjs';
@@ -65,6 +66,23 @@ export default defineConfig({
   vite: {
     build: {
       target: ['es2018', 'chrome64', 'safari12', 'firefox63'],
+    },
+    resolve: {
+      // esbuild's transform spills any input over 1 MiB into a temp file and asks
+      // the Go binary to read it back. On Windows that handoff intermittently
+      // fails with `remove ...: Access is denied` and kills the whole build.
+      // `three.module.js` is 1.27 MB, right over the line; the shipped
+      // `three.module.min.js` is 670 kB and stays on the in-memory path. It is
+      // already minified, so the bundled chunk is no bigger either way.
+      //
+      // `three`'s exports map has no `./build/*` entry, so the alias points at the
+      // file itself; an exact regex keeps `three/examples/jsm/*` on the source.
+      alias: [
+        {
+          find: /^three$/,
+          replacement: fileURLToPath(new URL('./node_modules/three/build/three.module.min.js', import.meta.url)),
+        },
+      ],
     },
     css: {
       transformer: 'lightningcss',

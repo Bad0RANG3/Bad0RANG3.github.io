@@ -1,0 +1,152 @@
+---
+import { withBase } from '../../lib/urls';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import { modelBones, modelViewer } from '../../config/model-viewer';
+import '../../styles/tools/model-viewer.css';
+
+const asset = (file: string) => withBase(`/media/cia-girl/${file}`);
+
+const downloads = [
+  { file: 'geometry-hd.glb', label: 'HD 几何 GLB', meta: '61,920 面 · 3.5 MB' },
+  { file: 'geometry-sd.glb', label: '原版几何 GLB', meta: '3,870 面 · 305 KB' },
+  { file: 'black-albedo-hd.webp', label: '黑色反照率', meta: '2048² · 222 KB' },
+  { file: 'black-normal-hd.webp', label: '黑色法线', meta: '1024² · 115 KB' },
+  { file: 'white-albedo-hd.webp', label: '白色反照率', meta: '2048² · 273 KB' },
+  { file: 'white-normal-hd.webp', label: '白色法线', meta: '1024² · 137 KB' },
+];
+---
+
+<BaseLayout
+  title="模型查看器"
+  description={`${modelViewer.source}《${modelViewer.name}》3D 模型在线查看：黑白双版、HD 精修与原版实时对照，可旋转缩放。`}
+>
+  <div class="site-frame py-6 sm:py-10">
+    <PageHeader
+      label="3D"
+      title="模型查看器"
+      description={`${modelViewer.source} · ${modelViewer.name}，黑白两款同屏对比，HD 精修与原版随时切换。`}
+    />
+
+    <div class="mv-shell">
+      <div class="mv-panel">
+        <div class="mv-brand">
+          <span class="mv-brand-dot" aria-hidden="true"></span>
+          <h2>{modelViewer.name}</h2>
+          <span class="mv-brand-tag">HD</span>
+        </div>
+        <p class="mv-sub">{modelViewer.source} / {modelViewer.engine}</p>
+
+        <div class="mv-group">版本</div>
+        <div class="mv-seg" id="mv-variant" role="group" aria-label="选择配色">
+          <button type="button" data-variant="a" aria-pressed="true">{modelViewer.variants.a.label}</button>
+          <button type="button" data-variant="b" aria-pressed="false">{modelViewer.variants.b.label}</button>
+          <button type="button" data-variant="both" aria-pressed="false">并排</button>
+        </div>
+
+        <div class="mv-group">画质</div>
+        <div class="mv-seg is-two" id="mv-quality" role="group" aria-label="选择画质">
+          <button type="button" data-quality="hd" aria-pressed="true">HD 精修</button>
+          <button type="button" data-quality="sd" aria-pressed="false">原版对照</button>
+        </div>
+
+        <div class="mv-group">模型</div>
+        <dl class="mv-kv">
+          <dt>网格</dt>
+          <dd>{modelViewer.mesh}</dd>
+          <dt>顶点</dt>
+          <dd><b id="mv-stat-verts">{modelViewer.hd.vertices}</b></dd>
+          <dt>三角面</dt>
+          <dd><b id="mv-stat-tris">{modelViewer.hd.triangles}</b></dd>
+          <dt>骨骼</dt>
+          <dd><b>{modelViewer.bones}</b></dd>
+          <dt>贴图</dt>
+          <dd id="mv-stat-tex">{modelViewer.hd.texture} 反照率 + 法线</dd>
+          <dt>资源</dt>
+          <dd id="mv-stat-res">{modelViewer.variants.a.asset}</dd>
+        </dl>
+
+        <div class="mv-group">视角</div>
+        <div class="mv-seg" id="mv-view" role="group" aria-label="选择视角">
+          <button type="button" data-view="front" aria-pressed="true">正面</button>
+          <button type="button" data-view="back" aria-pressed="false">背面</button>
+          <button type="button" data-view="left" aria-pressed="false">左侧</button>
+          <button type="button" data-view="right" aria-pressed="false">右侧</button>
+          <button type="button" data-view="head" aria-pressed="false">头部</button>
+          <button type="button" data-view="full" aria-pressed="false">全身</button>
+        </div>
+
+        <div class="mv-group">显示</div>
+        <div class="mv-switch" id="mv-toggles">
+          <label><input type="checkbox" id="mv-opt-rotate" checked />自动旋转</label>
+          <label><input type="checkbox" id="mv-opt-albedo" checked />反照率贴图</label>
+          <label><input type="checkbox" id="mv-opt-normal" checked />法线贴图</label>
+          <label><input type="checkbox" id="mv-opt-bones" />骨骼</label>
+          <label><input type="checkbox" id="mv-opt-wire" />网格线框</label>
+        </div>
+
+        <div class="mv-group">骨骼（{modelViewer.bones}）</div>
+        <div class="mv-bones" aria-label="骨骼名称清单">{modelBones.join('\n')}</div>
+
+        <div class="mv-group">下载</div>
+        <ul class="mv-downloads">
+          {downloads.map((item) => (
+            <li>
+              <a href={asset(item.file)} download>
+                {item.label}
+                <span>{item.meta}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+
+        <p class="mv-note">
+          拖拽旋转 · 滚轮缩放 · 右键平移。<br />
+          HD：2 级 Loop 细分把 3,870 面加密到 61,920 面，贴图经 4× 超分升到 2048² 并派生出法线图。<br />
+          模型来自游戏安装目录的 AssetBundle，几何与骨骼均为原始数据，未做手工修改。
+        </p>
+      </div>
+
+      <div
+        class="mv-stage"
+        id="mv-stage"
+        role="img"
+        aria-label={`${modelViewer.name}的三维模型，可用鼠标旋转、缩放与平移`}
+        data-glb-hd={asset('geometry-hd.glb')}
+        data-glb-sd={asset('geometry-sd.glb')}
+        data-tex-albedo-hd-a={asset('black-albedo-hd.webp')}
+        data-tex-normal-hd-a={asset('black-normal-hd.webp')}
+        data-tex-albedo-hd-b={asset('white-albedo-hd.webp')}
+        data-tex-normal-hd-b={asset('white-normal-hd.webp')}
+        data-tex-albedo-sd-a={asset('black-albedo-sd.webp')}
+        data-tex-albedo-sd-b={asset('white-albedo-sd.webp')}
+        data-stat-hd-verts={modelViewer.hd.vertices}
+        data-stat-hd-tris={modelViewer.hd.triangles}
+        data-stat-hd-tex={`${modelViewer.hd.texture} 反照率 + 法线`}
+        data-stat-sd-verts={modelViewer.original.vertices}
+        data-stat-sd-tris={modelViewer.original.triangles}
+        data-stat-sd-tex={`${modelViewer.original.texture} 反照率`}
+        data-asset-a={modelViewer.variants.a.asset}
+        data-asset-b={modelViewer.variants.b.asset}
+      >
+        <div class="mv-badge" id="mv-badge">HD · {modelViewer.hd.triangles} TRIS</div>
+        <div class="mv-axis">glTF 2.0 · <b id="mv-axis-tris">{modelViewer.hd.triangles}</b> tris</div>
+        <div class="mv-hint">拖拽旋转 / 滚轮缩放 / 右键平移</div>
+
+        <div class="mv-loading" id="mv-loading">
+          <div class="mv-spin" aria-hidden="true"></div>
+          <p class="mv-loading-text" id="mv-loading-text">
+            正在准备模型…<br />
+            <strong>首次打开需要下载约 3.5 MB 几何</strong>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <a class="mv-back-link" href={withBase('/tools/')}>← 返回工具箱</a>
+  </div>
+</BaseLayout>
+
+<script>
+  import '../../scripts/model-viewer';
+</script>
