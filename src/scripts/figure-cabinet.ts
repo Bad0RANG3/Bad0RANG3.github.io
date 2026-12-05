@@ -972,8 +972,8 @@ const initCabinet = () => {
     const parseStatNumber = (raw: string) => Number(raw.replace(/[^\d]/g, '') || 0);
 
     const renderStyleGroup = (figure: CabinetFigure, isAll: boolean) => {
-      // 整柜模式或内嵌贴图手办没有可选配色，整组藏起来。
-      const available = !isAll && figure.styles.length > 0;
+      // 整柜模式或只有单一配色的手办不需要配色切换，整组藏起来。
+      const available = !isAll && figure.styles.length > 1;
       styleGroup.hidden = !available;
       if (styleLabel) styleLabel.hidden = !available;
       styleGroup.innerHTML = '';
@@ -1078,11 +1078,18 @@ const initCabinet = () => {
       }
       renderStyleGroup(figure, isAll);
       renderClipGroup(figure);
-      renderDownloads(
-        isAll
-          ? figures.flatMap((item) => (item.downloads[0] ? [item.downloads[0]] : []))
-          : figure.downloads,
-      );
+      const allDownloads: CabinetDownload[] = [];
+      if (isAll) {
+        const seenFiles = new Set<string>();
+        figures.forEach((item) => {
+          const primary = item.downloads[0];
+          if (primary && !seenFiles.has(primary.file)) {
+            seenFiles.add(primary.file);
+            allDownloads.push(primary);
+          }
+        });
+      }
+      renderDownloads(isAll ? allDownloads : figure.downloads);
 
       rail.querySelectorAll<HTMLButtonElement>('.cab-slot').forEach((slot) => {
         slot.setAttribute('aria-pressed', String(slot.dataset.figure === mode));

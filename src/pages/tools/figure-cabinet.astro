@@ -106,8 +106,8 @@ const stageData = cabinetFigures.map((figure) => ({
           <button type="button" data-mode="all" aria-pressed="false">整柜</button>
         </div>
 
-        <div class="cab-group" id="cab-style-group" hidden={first.styles.length === 0}>配色</div>
-        <div class="cab-seg is-three" id="cab-style" role="group" aria-label="选择配色" hidden={first.styles.length === 0}>
+        <div class="cab-group" id="cab-style-group" hidden={first.styles.length <= 1}>配色</div>
+        <div class="cab-seg is-three" id="cab-style" role="group" aria-label="选择配色" hidden={first.styles.length <= 1}>
           {first.styles.map((style, index) => (
             <button type="button" data-style={style.id} aria-pressed={index === 0 ? 'true' : 'false'}>{style.label}</button>
           ))}

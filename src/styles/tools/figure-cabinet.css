@@ -652,6 +652,9 @@ html[data-theme="paper-dark"] .cab-body {
   .cab-slot-meta {
     font-size: 0.56rem;
   }
+  .cab-slot.is-all {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
