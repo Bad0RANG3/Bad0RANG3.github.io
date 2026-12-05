@@ -1,0 +1,207 @@
+---
+import { withBase } from '../../lib/urls';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import { cabinetFigures, cabinetViews } from '../../config/figure-cabinet';
+import '../../styles/tools/figure-cabinet.css';
+
+const [first] = cabinetFigures;
+const totalTris = cabinetFigures.reduce((sum, figure) => {
+  const value = Number(figure.stats.triangles.replace(/,/g, ''));
+  return sum + (Number.isFinite(value) ? value : 0);
+}, 0);
+
+// 脚本只认 data-figures 这一份 JSON：页面上的铭牌、规格、按钮都由它渲染，
+// 两边共用一个数据源，改配置就够了。
+const stageData = cabinetFigures.map((figure) => ({
+  id: figure.id,
+  name: figure.name,
+  role: figure.role,
+  index: figure.index,
+  series: figure.series,
+  grade: figure.grade,
+  accent: figure.accent,
+  accentRgb: figure.accentRgb,
+  accentLight: figure.accentLight,
+  accentLightRgb: figure.accentLightRgb,
+  glb: withBase(figure.glb),
+  height: figure.height,
+  normalized: figure.normalized,
+  yaw: figure.yaw,
+  hideProps: figure.hideProps,
+  headFocus: figure.headFocus,
+  clips: figure.clips,
+  styles: figure.styles.map((style) => ({
+    id: style.id,
+    label: style.label,
+    albedo: style.albedo ? withBase(style.albedo) : '',
+    normal: style.normal ? withBase(style.normal) : '',
+  })),
+  stats: figure.stats,
+  downloads: figure.downloads.map((item) => ({
+    file: withBase(item.file),
+    label: item.label,
+    meta: item.meta,
+  })),
+  note: figure.note,
+}));
+---
+
+<BaseLayout
+  title="赛博手办柜"
+  description={`${cabinetFigures.map((figure) => figure.name).join(' / ')} 的 3D 手办柜：模型、骨骼、姿态与贴图在线实时预览，可旋转缩放并下载原始 GLB。`}
+>
+  <div class="site-frame py-6 sm:py-10">
+    <PageHeader
+      label="Figure Cabinet"
+      title="赛博手办柜"
+      description={`${cabinetFigures.length} 只、${totalTris.toLocaleString('en-US')} 个三角面，全部在浏览器里实时渲染。柜格点一下就换手办。`}
+    />
+
+    <div class="cab-rail" id="cab-rail" role="group" aria-label="选择手办">
+      {cabinetFigures.map((figure) => (
+        <button
+          type="button"
+          class="cab-slot"
+          data-figure={figure.id}
+          aria-pressed={figure.id === first.id ? 'true' : 'false'}
+          style={`--cab-accent:${figure.accent};--cab-accent-rgb:${figure.accentRgb};--cab-accent-light:${figure.accentLight};--cab-accent-light-rgb:${figure.accentLightRgb};`}
+        >
+          <span class="cab-slot-top">
+            <span class="cab-slot-index">NO.{figure.index}</span>
+            <span class="cab-slot-series">{figure.series}</span>
+          </span>
+          <span class="cab-slot-name">{figure.name}</span>
+          <span class="cab-slot-meta">{figure.stats.triangles} TRIS · {figure.stats.bones} BONES</span>
+        </button>
+      ))}
+      <button type="button" class="cab-slot is-all" data-figure="all" aria-pressed="false">
+        <span class="cab-slot-top">
+          <span class="cab-slot-index">ALL</span>
+          <span class="cab-slot-series">全景</span>
+        </span>
+        <span class="cab-slot-name">整柜并排</span>
+        <span class="cab-slot-meta">{cabinetFigures.length} 只 · 一次看完</span>
+      </button>
+    </div>
+
+    <div
+      class="cab-body"
+      id="cab-body"
+      style={`--cab-accent:${first.accent};--cab-accent-rgb:${first.accentRgb};--cab-accent-light:${first.accentLight};--cab-accent-light-rgb:${first.accentLightRgb};`}
+    >
+      <div class="cab-panel">
+        <div class="cab-plaque">
+          <div class="cab-plaque-row">
+            <span class="cab-plaque-index">NO.{first.index}</span>
+            <span class="cab-plaque-grade">{first.grade}</span>
+          </div>
+          <h2 class="cab-plaque-name">{first.name}</h2>
+          <p class="cab-plaque-sub">{first.series} · {first.role}</p>
+        </div>
+
+        <div class="cab-group" id="cab-mode-group">展位</div>
+        <div class="cab-seg" id="cab-mode" role="group" aria-label="选择展位">
+          <button type="button" data-mode="single" aria-pressed="true">单只</button>
+          <button type="button" data-mode="all" aria-pressed="false">整柜</button>
+        </div>
+
+        <div class="cab-group" id="cab-style-group" hidden={first.styles.length === 0}>配色</div>
+        <div class="cab-seg is-three" id="cab-style" role="group" aria-label="选择配色" hidden={first.styles.length === 0}>
+          {first.styles.map((style, index) => (
+            <button type="button" data-style={style.id} aria-pressed={index === 0 ? 'true' : 'false'}>{style.label}</button>
+          ))}
+        </div>
+
+        <div class="cab-group" id="cab-clip-group" hidden={first.clips.length === 0}>姿态</div>
+        <div class="cab-seg" id="cab-clip" role="group" aria-label="选择姿态" hidden={first.clips.length === 0}>
+          {first.clips.map((clip, index) => (
+            <button type="button" data-clip={clip.id} aria-pressed={index === 0 ? 'true' : 'false'}>{clip.label}</button>
+          ))}
+        </div>
+
+        <div class="cab-group">机位</div>
+        <div class="cab-seg is-three" id="cab-view" role="group" aria-label="选择机位">
+          {cabinetViews.map((view, index) => (
+            <button type="button" data-view={view.id} aria-pressed={index === 0 ? 'true' : 'false'}>{view.label}</button>
+          ))}
+        </div>
+
+        <div class="cab-group">规格</div>
+        <dl class="cab-specs">
+          <dt>顶点</dt>
+          <dd id="cab-spec-verts">{first.stats.vertices}</dd>
+          <dt>三角面</dt>
+          <dd id="cab-spec-tris">{first.stats.triangles}</dd>
+          <dt>骨骼</dt>
+          <dd id="cab-spec-bones">{first.stats.bones}</dd>
+          <dt>动画</dt>
+          <dd id="cab-spec-clips">{first.stats.clips}</dd>
+          <dt>材质</dt>
+          <dd id="cab-spec-mats">{first.stats.materials}</dd>
+          <dt>贴图</dt>
+          <dd id="cab-spec-tex">{first.stats.textures}</dd>
+        </dl>
+
+        <div class="cab-group">显示</div>
+        <div class="cab-switch">
+          <label><input type="checkbox" id="cab-opt-turn" checked />自动旋转</label>
+          <label><input type="checkbox" id="cab-opt-pedestal" checked />展台与网格</label>
+          <label><input type="checkbox" id="cab-opt-atlas" checked />反照率贴图</label>
+          <label><input type="checkbox" id="cab-opt-bones" />骨骼线</label>
+          <label><input type="checkbox" id="cab-opt-wire" />线框</label>
+          <label id="cab-opt-props-row" hidden={first.hideProps.length === 0}><input type="checkbox" id="cab-opt-props" />道具（车 / 书 / 枪）</label>
+        </div>
+
+        <div class="cab-group">下载</div>
+        <ul class="cab-downloads" id="cab-downloads">
+          {first.downloads.map((item) => (
+            <li>
+              <a href={withBase(item.file)} download>
+                {item.label}
+                <span>{item.meta}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+
+        <p class="cab-note" id="cab-note">{first.note}</p>
+      </div>
+
+      <div
+        class="cab-stage"
+        id="cab-stage"
+        role="img"
+        aria-label="3D 手办展台，可用鼠标旋转、缩放与平移"
+        data-figures={JSON.stringify(stageData)}
+        data-first={first.id}
+      >
+        <div class="cab-badge" id="cab-badge">NO.{first.index} · {first.stats.triangles} TRIS</div>
+        <div class="cab-axis">
+          glTF 2.0<span class="cab-axis-rest"> · <b id="cab-axis-body">{first.stats.bones}</b> bones</span>
+        </div>
+        <div class="cab-hint">拖拽旋转 / 滚轮缩放 / 右键平移</div>
+
+        <div class="cab-clipbar" id="cab-clipbar" role="group" aria-label="展台上的姿态快捷条" hidden={first.clips.length === 0}>
+          {first.clips.map((clip, index) => (
+            <button type="button" data-clip={clip.id} aria-pressed={index === 0 ? 'true' : 'false'}>{clip.label}</button>
+          ))}
+        </div>
+
+        <div class="cab-loading" id="cab-loading">
+          <div class="cab-spin" id="cab-spin" aria-hidden="true"></div>
+          <p class="cab-loading-text" id="cab-loading-text">
+            正在布置展台…<br />
+            <strong>首次打开需要下载约 5 MB 手办</strong>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <a class="cab-back-link" href={withBase('/tools/')}>← 返回工具箱</a>
+  </div>
+</BaseLayout>
+
+<script>
+  import '../../scripts/figure-cabinet';
+</script>

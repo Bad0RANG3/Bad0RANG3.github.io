@@ -31,13 +31,13 @@ export const tools: Tool[] = [
     },
   },
   {
-    slug: 'model-viewer',
-    name: '模型查看器',
+    slug: 'figure-cabinet',
+    name: '赛博手办柜',
     icon: '◇',
-    description: '生死狙击猫女特工：黑白双版 3D 模型，HD 精修与原版实时对照。',
+    description: '三只 3D 手办摆进同一块展台：生死狙击猫女特工、蔚蓝档案圣娅与泳装圣娅，可换姿态换机位。',
     search: {
-      body: '生死狙击 4399 猫女特工 cia_girl 3D 模型 查看器 骨骼 蒙皮 超分 细分 glTF WebGL 逆向',
-      tags: ['3D', '模型', '生死狙击'],
+      body: '赛博手办柜 3D 模型 查看器 手办 蔚蓝档案 Blue Archive 圣娅 Seia 泳装 生死狙击 4399 猫女特工 cia_girl 骨骼 蒙皮 glTF WebGL 动画 姿态',
+      tags: ['3D', '模型', '手办柜', '蔚蓝档案'],
     },
   },
 ];
