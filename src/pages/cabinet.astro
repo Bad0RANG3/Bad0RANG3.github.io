@@ -120,6 +120,13 @@ const stageData = cabinetFigures.map((figure) => ({
           ))}
         </div>
 
+        <div class="cab-group">着色</div>
+        <div class="cab-seg is-three" id="cab-shader" role="group" aria-label="选择着色器">
+          <button type="button" data-shader="cel" aria-pressed="true">赛博卡通</button>
+          <button type="button" data-shader="pbr" aria-pressed="false">写实棚拍</button>
+          <button type="button" data-shader="holo" aria-pressed="false">全息投影</button>
+        </div>
+
         <div class="cab-group">机位</div>
         <div class="cab-seg is-three" id="cab-view" role="group" aria-label="选择机位">
           {cabinetViews.map((view, index) => (

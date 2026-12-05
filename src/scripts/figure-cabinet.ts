@@ -208,6 +208,7 @@ const initCabinet = () => {
   const styleLabel = document.querySelector<HTMLElement>('#cab-style-group');
   const clipGroup = document.querySelector<HTMLElement>('#cab-clip');
   const clipLabel = document.querySelector<HTMLElement>('#cab-clip-group');
+  const shaderGroup = document.querySelector<HTMLElement>('#cab-shader');
   const viewGroup = document.querySelector<HTMLElement>('#cab-view');
   const clipbar = document.querySelector<HTMLElement>('#cab-clipbar');
   const downloads = document.querySelector<HTMLElement>('#cab-downloads');
@@ -256,6 +257,7 @@ const initCabinet = () => {
   let lastFigureId = firstId;
   let styleId = 'black';
   let clipId = '';
+  let shaderMode: 'cel' | 'pbr' | 'holo' = 'cel';
   let viewName = 'front';
   let autoRotate = optTurn ? optTurn.checked : true;
   let activateToken = 0;
@@ -301,6 +303,44 @@ const initCabinet = () => {
     const camera = new THREE.PerspectiveCamera(32, startWidth / startHeight, 0.01, 200);
     camera.position.set(0, 1.1, 4.2);
 
+    // 程序化棚拍环境贴图（软箱反射）：不下载任何 HDR 文件，在本地几毫秒内烘焙完毕，
+    // 给 PBR 材质（猫女战衣、头发高光、饰品）提供细腻的棚拍反射，告别干瘪塑料感。
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x0c1018);
+    const softboxGeo = new THREE.PlaneGeometry(6, 6);
+    const softboxes: { pos: [number, number, number]; look: [number, number, number]; color: number; scale: [number, number] }[] = [
+      { pos: [4.5, 4.2, 4.0], look: [0, 1, 0], color: 0xfff4e8, scale: [1.1, 1.2] },
+      { pos: [-5.0, 2.2, 3.0], look: [0, 1, 0], color: 0xcce0ff, scale: [1.2, 0.9] },
+      { pos: [0, 6.2, 0.4], look: [0, 0, 0], color: 0xeaf2ff, scale: [1.3, 0.7] },
+      { pos: [0, 2.4, -5.2], look: [0, 1, 0], color: 0xd8c8ff, scale: [1.5, 0.8] },
+    ];
+    const envMats: Material[] = [];
+    softboxes.forEach((box) => {
+      const mat = new THREE.MeshBasicMaterial({ color: box.color, side: THREE.DoubleSide });
+      envMats.push(mat);
+      const panel = new THREE.Mesh(softboxGeo, mat);
+      panel.position.set(box.pos[0], box.pos[1], box.pos[2]);
+      panel.scale.set(box.scale[0], box.scale[1], 1);
+      panel.lookAt(box.look[0], box.look[1], box.look[2]);
+      envScene.add(panel);
+    });
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    scene.environment = envRT.texture;
+    softboxGeo.dispose();
+    envMats.forEach((mat) => mat.dispose());
+    pmrem.dispose();
+
+    // 共享自定义着色器 Uniform：每帧更新时间、相机空间主光方向与当前展位主色。
+    const shaderUniforms = {
+      uCabTime: { value: 0 },
+      uCabMode: { value: 0 },
+      uCabRimColor: { value: new THREE.Color(firstFigure.accent) },
+      uCabKeyDir: { value: new THREE.Vector3(0.45, 0.72, 0.53).normalize() },
+    };
+    const keyWorldDir = new THREE.Vector3(2.2, 3.4, 2.6).normalize();
+    const viewNormalMatrix = new THREE.Matrix3();
+
     const controls = new OrbitControls(camera, canvas);
     controls.target.set(0, 0.9, 0);
     controls.enableDamping = true;
@@ -311,45 +351,117 @@ const initCabinet = () => {
     controls.update();
 
     // 三点布光：暖主光压在右前上方，冷补光从左侧兜底，轮廓光用展位主色从背后描边。
-    // 冷光不能压过主光——之前补光是 1.0 的蓝，白裙子上的冷反射把整张脸染成紫，
-    // 现在补光降到 0.5 并改成近白色，暖调留给主光和自发光。
-    const keyLight = new THREE.DirectionalLight(0xfff2e2, 2.35);
+    const keyLight = new THREE.DirectionalLight(0xfff2e2, 2.25);
     keyLight.position.set(2.2, 3.4, 2.6);
-    const fillLight = new THREE.DirectionalLight(0xdfe8ff, 0.5);
+    const fillLight = new THREE.DirectionalLight(0xdfe8ff, 0.55);
     fillLight.position.set(-2.9, 1.2, 1.8);
     const rimLight = new THREE.DirectionalLight(0xffcfe4, 2.2);
     rimLight.position.set(-0.6, 2.1, -3.0);
-    const ambient = new THREE.HemisphereLight(0xbfc4cf, 0x14181f, 0.62);
-    // 贴脸补光：跟着相机走的一盏弱暖光，专门把正面的腮红和眼睛点亮，
-    // 否则脸在三点布光下永远比身体暗一档。
-    const faceLight = new THREE.DirectionalLight(0xffe8dc, 0.55);
+    const ambient = new THREE.HemisphereLight(0xc6cde0, 0x161c28, 0.68);
+    // 贴脸补光：跟着相机走的一盏弱暖光，把正面五官与腮红点亮。
+    const faceLight = new THREE.DirectionalLight(0xffe8dc, 0.52);
     scene.add(keyLight, fillLight, rimLight, ambient, faceLight);
 
     const grid = new THREE.GridHelper(14, 56, 0x2a3546, 0x161d27);
     const gridMaterial = grid.material as LineBasicMaterial;
     gridMaterial.transparent = true;
-    gridMaterial.opacity = 0.5;
+    gridMaterial.opacity = 0.36;
     scene.add(grid);
 
-    const discMaterial = new THREE.MeshBasicMaterial({
-      color: 0x131b26,
+    // 自定义 GLSL 赛博展台底座：旋转能量环、刻度弧线、中心接触暗影与展位主色辉光。
+    const pedestalMaterial = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.72,
+      depthWrite: false,
       side: THREE.DoubleSide,
+      uniforms: {
+        uTime: shaderUniforms.uCabTime,
+        uAccent: shaderUniforms.uCabRimColor,
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uAccent;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = vUv * 2.0 - 1.0;
+          float r = length(p);
+          if (r > 1.0) discard;
+          float angle = atan(p.y, p.x);
+
+          // 深色拉丝底座 + 中心柔和接触阴影
+          vec3 baseCol = mix(vec3(0.035, 0.048, 0.075), vec3(0.085, 0.115, 0.17), smoothstep(0.18, 0.92, r));
+          float contactShadow = smoothstep(0.05, 0.58, r);
+          baseCol *= mix(0.45, 1.0, contactShadow);
+
+          // 外圈能量环 + 旋转虚线刻度 + 内圈细环
+          float outerRing = smoothstep(0.018, 0.0, abs(r - 0.965));
+          float midRing = smoothstep(0.012, 0.0, abs(r - 0.80));
+          float ticks = smoothstep(0.024, 0.0, abs(r - 0.88)) * step(0.35, sin(angle * 24.0 - uTime * 0.55));
+          float arc = smoothstep(0.016, 0.0, abs(r - 0.64)) * smoothstep(-0.2, 0.6, sin(angle * 2.0 + uTime * 0.85));
+
+          // 柔和脉冲光晕
+          float pulse = 0.82 + 0.18 * sin(uTime * 1.8);
+          float glow = exp(-pow((r - 0.96) * 14.0, 2.0)) * 0.42 * pulse
+                     + exp(-r * r * 5.2) * 0.14 * pulse;
+
+          vec3 col = baseCol
+            + uAccent * (outerRing * 0.95 + midRing * 0.28 + ticks * 0.45 + arc * 0.35 + glow);
+          float alpha = smoothstep(1.0, 0.955, r) * 0.88;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
     });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 96).rotateX(-Math.PI / 2), discMaterial);
-    disc.position.y = 0.0012;
+    const disc = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.15).rotateX(-Math.PI / 2), pedestalMaterial);
+    disc.position.y = 0.002;
     scene.add(disc);
 
-    const ringMaterial = new THREE.MeshBasicMaterial({
-      color: 0x2c3d54,
+    // 自定义 GLSL 顶部柔光聚光锥：菲涅尔边缘柔化 + 纵向淡出，无生硬几何边。
+    const beamMaterial = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.85,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
+      uniforms: {
+        uTime: shaderUniforms.uCabTime,
+        uAccent: shaderUniforms.uCabRimColor,
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vViewNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vUv = uv;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uAccent;
+        varying vec2 vUv;
+        varying vec3 vViewNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float edge = pow(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 2.1);
+          float vFade = smoothstep(0.0, 0.38, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+          float shimmer = 0.92 + 0.08 * sin(uTime * 1.2 + vUv.y * 4.0);
+          float alpha = edge * vFade * 0.11 * shimmer;
+          vec3 col = mix(vec3(0.75, 0.86, 1.0), uAccent, 0.62);
+          gl_FragColor = vec4(col * alpha, alpha);
+        }
+      `,
     });
-    const discRing = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96).rotateX(-Math.PI / 2), ringMaterial);
-    discRing.position.y = 0.0016;
-    scene.add(discRing);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.08, 3.2, 48, 1, true), beamMaterial);
+    beam.position.y = 1.6;
+    scene.add(beam);
 
     // ---------- 贴图 ----------
     const textureCache = new Map<string, Texture>();
@@ -550,9 +662,13 @@ const initCabinet = () => {
 
       materials.forEach((standard) => {
         if (!standard.isMeshStandardMaterial) return;
+        const isAnime = !style;
+        const isFace = /face|eyebrow|skull|eye/i.test(standard.name);
+        const isHalo = /halo/i.test(standard.name);
         standard.side = THREE.DoubleSide;
-        standard.metalness = 0;
-        standard.roughness = style ? 0.62 : 0.78;
+        standard.metalness = style ? 0.12 : 0;
+        standard.roughness = style ? 0.48 : 0.76;
+        standard.envMapIntensity = style ? 0.95 : 0.45;
         if (style) {
           standard.alphaTest = 0.35;
           standard.map = albedo;
@@ -563,37 +679,111 @@ const initCabinet = () => {
         // 「反照率贴图」开关要能来回切，所以原始贴图先记在材质上。
         standard.userData.styleMap = style ? albedo : standard.userData.styleMap ?? standard.map ?? null;
         standard.userData.styleNormal = style ? normalMap : standard.userData.styleNormal ?? null;
-        /**
-         * 脸和眉毛的贴图只有 64×64，本来就是游戏里用来叠腮红/阴影的一层薄彩。
-         * 给它留 0.78 的粗糙度会在三点布光下糊出一大块高光斑，把五官盖掉；
-         * 这两种材质直接做成完全漫反射，脸色才回到贴图本来的样子。
-         */
-        if (/face|eyebrow|skull|eye/i.test(standard.name)) {
+        if (isFace) {
           standard.roughness = 1;
           standard.metalness = 0;
+          standard.envMapIntensity = 0.15;
         }
-        /**
-         * 光环是自发光件：游戏里它不属于受光材质，靠 emissive 自己亮。少了这一步，
-         * 一块双面薄片在三点布光下就是一团暗色。
-         */
-        if (/halo/i.test(standard.name)) {
+        if (isHalo) {
           standard.emissive.set(0xffffff);
           standard.emissiveMap = standard.map;
           standard.emissiveIntensity = 1.15;
           standard.roughness = 0.45;
           standard.userData.halo = true;
         }
-        /**
-         * 眼睛和嘴是一层贴在脸上的薄片，靠 alphaTest 从贴图里抠出形状，原本与皮肤
-         * 完全共面 —— 原模型面数低，共面也看不出来。本模型细分过一轮，脸颊鼓起了
-         * 零点几毫米，两者开始抢深度，眼眶边缘就出现一圈锯齿。把带掩膜的这一层往
-         * 镜头方向压一点，让它稳定盖在皮肤上。
-         */
         if (standard.alphaTest > 0 || standard.transparent) {
           standard.polygonOffset = true;
           standard.polygonOffsetFactor = -2;
           standard.polygonOffsetUnits = -2;
         }
+
+        // 注入自定义角色 GLSL 着色器：保留蒙皮/法线贴图/透明裁切，支持
+        // 赛博卡通（暖色阴影 + 菲涅尔轮廓光 + 发丝高光带）、写实棚拍与全息扫描三种模式。
+        const cacheKey = `cab-v1-${isAnime ? 'a' : 'r'}-${isFace ? 'f' : 'b'}-${isHalo ? 'h' : 'n'}`;
+        standard.customProgramCacheKey = () => cacheKey;
+        standard.onBeforeCompile = (shader) => {
+          shader.uniforms.uCabTime = shaderUniforms.uCabTime;
+          shader.uniforms.uCabMode = shaderUniforms.uCabMode;
+          shader.uniforms.uCabRimColor = shaderUniforms.uCabRimColor;
+          shader.uniforms.uCabKeyDir = shaderUniforms.uCabKeyDir;
+          shader.uniforms.uCabIsAnime = { value: isAnime ? 1.0 : 0.0 };
+          shader.uniforms.uCabIsFace = { value: isFace ? 1.0 : 0.0 };
+          shader.uniforms.uCabIsHalo = { value: isHalo ? 1.0 : 0.0 };
+
+          shader.vertexShader = shader.vertexShader
+            .replace(
+              '#include <common>',
+              '#include <common>\nvarying vec3 vCabWorldPos;',
+            )
+            .replace(
+              '#include <project_vertex>',
+              '#include <project_vertex>\nvCabWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+            );
+
+          shader.fragmentShader = shader.fragmentShader
+            .replace(
+              '#include <common>',
+              `#include <common>
+uniform float uCabTime;
+uniform float uCabMode;
+uniform vec3 uCabRimColor;
+uniform vec3 uCabKeyDir;
+uniform float uCabIsAnime;
+uniform float uCabIsFace;
+uniform float uCabIsHalo;
+varying vec3 vCabWorldPos;`,
+            )
+            .replace(
+              '#include <opaque_fragment>',
+              `{
+  vec3 cabN = normalize(normal);
+  vec3 cabV = normalize(geometryViewDir);
+  vec3 cabL = normalize(uCabKeyDir);
+  float cabNdotL = dot(cabN, cabL);
+  float cabNdotV = clamp(dot(cabN, cabV), 0.0, 1.0);
+  float cabFresnel = pow(1.0 - cabNdotV, 3.0);
+
+  if (uCabMode < 0.5) {
+    // 0: 赛博卡通（二次元模型走暖阴影赛璐珞 + 轮廓光；写实模型保留棚拍质感 + 轮廓光）
+    if (uCabIsAnime > 0.5 && uCabIsHalo < 0.5) {
+      float celRamp = uCabIsFace > 0.5
+        ? smoothstep(-0.46, 0.16, cabNdotL)
+        : smoothstep(-0.18, 0.22, cabNdotL);
+      vec3 shadowTint = uCabIsFace > 0.5
+        ? diffuseColor.rgb * vec3(0.93, 0.85, 0.90)
+        : diffuseColor.rgb * vec3(0.75, 0.69, 0.84);
+      vec3 litCol = diffuseColor.rgb * vec3(1.06, 1.04, 1.02);
+      vec3 celBase = mix(shadowTint, litCol, celRamp);
+
+      vec3 cabH = normalize(cabL + cabV);
+      float hairSpec = smoothstep(0.90, 0.96, max(dot(cabN, cabH), 0.0)) * (1.0 - uCabIsFace) * 0.22;
+      float rimWeight = uCabIsFace > 0.5 ? 0.18 : 0.52;
+      vec3 rimGlow = uCabRimColor * cabFresnel * smoothstep(-0.25, 0.65, cabNdotL * 0.5 + 0.5) * rimWeight;
+
+      outgoingLight = mix(outgoingLight, celBase + vec3(hairSpec) + rimGlow + totalEmissiveRadiance, 0.88);
+    } else if (uCabIsHalo < 0.5) {
+      float rimMask = smoothstep(-0.2, 0.7, cabNdotL * 0.5 + 0.5);
+      outgoingLight += uCabRimColor * pow(1.0 - cabNdotV, 3.2) * rimMask * 0.36;
+    }
+  } else if (uCabMode < 1.5) {
+    // 1: 写实棚拍（纯 PBR + 极轻轮廓分离）
+    if (uCabIsHalo < 0.5) {
+      outgoingLight += uCabRimColor * pow(1.0 - cabNdotV, 4.0) * 0.16;
+    }
+  } else {
+    // 2: 全息投影（扫描线 + 上升光波 + 强菲涅尔辉光）
+    float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+    float scan = 0.82 + 0.18 * sin(vCabWorldPos.y * 120.0 - uCabTime * 5.5);
+    float sweep = 1.0 - smoothstep(0.0, 0.08, abs(fract(vCabWorldPos.y * 0.42 - uCabTime * 0.25) - 0.5));
+    float holoEdge = pow(1.0 - cabNdotV, 1.85);
+    vec3 holoTone = mix(vec3(0.18, 0.82, 1.0), uCabRimColor, 0.45);
+    vec3 holoCol = holoTone * (0.28 + lum * 0.72 + holoEdge * 1.45 + sweep * 0.65) * scan;
+    outgoingLight = mix(holoCol, holoCol + totalEmissiveRadiance * 0.6, uCabIsHalo);
+  }
+}
+#include <opaque_fragment>`,
+            );
+        };
         standard.needsUpdate = true;
       });
 
@@ -752,9 +942,10 @@ const initCabinet = () => {
       frameHeight = Math.max(size.y, 0.5);
       frameRadius = Math.max(size.length() / 2, 0.32);
 
-      const pedestal = Math.max(size.x * 0.62, 0.4);
+      const pedestal = Math.max(size.x * 0.62, 0.45);
       disc.scale.setScalar(pedestal);
-      discRing.scale.setScalar(pedestal);
+      beam.scale.set(pedestal, Math.max(frameHeight / 1.7, 0.85), pedestal);
+      beam.position.y = 1.6 * Math.max(frameHeight / 1.7, 0.85);
 
       /**
        * 特写锚点：把所有可见手办的「头骨」世界位置取样平均。GLTFLoader 会把节点名
@@ -862,7 +1053,7 @@ const initCabinet = () => {
       const show = optPedestal ? optPedestal.checked : true;
       grid.visible = show;
       disc.visible = show;
-      discRing.visible = show;
+      beam.visible = show;
     };
 
     const disposeSkeleton = () => {
@@ -1095,6 +1286,7 @@ const initCabinet = () => {
         slot.setAttribute('aria-pressed', String(slot.dataset.figure === mode));
       });
       setPressed(modeGroup, 'mode', isAll ? 'all' : 'single');
+      setPressed(shaderGroup, 'shader', shaderMode);
       setPressed(viewGroup, 'view', viewName);
 
       if (isAll) {
@@ -1107,6 +1299,7 @@ const initCabinet = () => {
         stage.style.removeProperty('--cab-accent');
         stage.style.removeProperty('--cab-accent-rgb');
         rimLight.color.set(0x8fb2ff);
+        shaderUniforms.uCabRimColor.value.set(0x8fb2ff);
       } else {
         if (body) {
           body.style.setProperty('--cab-accent', figure.accent);
@@ -1117,6 +1310,7 @@ const initCabinet = () => {
         stage.style.setProperty('--cab-accent', figure.accent);
         stage.style.setProperty('--cab-accent-rgb', figure.accentRgb);
         rimLight.color.set(figure.accent);
+        shaderUniforms.uCabRimColor.value.set(figure.accent);
       }
     };
 
@@ -1190,6 +1384,16 @@ const initCabinet = () => {
       });
     };
 
+    const onShader = (event: Event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const button = target?.closest<HTMLButtonElement>('button[data-shader]');
+      const next = button?.dataset.shader as 'cel' | 'pbr' | 'holo' | undefined;
+      if (!next || next === shaderMode) return;
+      shaderMode = next;
+      shaderUniforms.uCabMode.value = next === 'cel' ? 0 : next === 'pbr' ? 1 : 2;
+      setPressed(shaderGroup, 'shader', next);
+    };
+
     const onView = (event: Event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-view]');
       const next = button?.dataset.view;
@@ -1208,6 +1412,7 @@ const initCabinet = () => {
     styleGroup.addEventListener('click', onStyle);
     clipGroup.addEventListener('click', onClip);
     clipbar?.addEventListener('click', onClip);
+    shaderGroup?.addEventListener('click', onShader);
     viewGroup.addEventListener('click', onView);
     optTurn?.addEventListener('change', onTurn);
     optPedestal?.addEventListener('change', syncDisplay);
@@ -1247,6 +1452,7 @@ const initCabinet = () => {
     renderer.setAnimationLoop(() => {
       if (disposed) return;
       const delta = clock.getDelta();
+      shaderUniforms.uCabTime.value += delta;
       Object.keys(instances).forEach((key) => {
         const instance = instances[key];
         if (instance.holder.visible && autoRotate) instance.holder.rotation.y += delta * 0.42;
@@ -1254,6 +1460,9 @@ const initCabinet = () => {
       });
       syncSize();
       controls.update();
+      // 更新视图空间主光方向，让自定义卡通/轮廓着色器与真实主光同步。
+      viewNormalMatrix.getNormalMatrix(camera.matrixWorldInverse);
+      shaderUniforms.uCabKeyDir.value.copy(keyWorldDir).applyMatrix3(viewNormalMatrix).normalize();
       // 贴脸补光永远从相机这一侧斜上方打过去，绕着手办转也不会把脸留在阴影里。
       faceLight.position.copy(camera.position).add(new THREE.Vector3(0, 0.6, 0));
       faceLight.target.position.copy(controls.target);
@@ -1269,6 +1478,7 @@ const initCabinet = () => {
       styleGroup.removeEventListener('click', onStyle);
       clipGroup.removeEventListener('click', onClip);
       clipbar?.removeEventListener('click', onClip);
+      shaderGroup?.removeEventListener('click', onShader);
       viewGroup.removeEventListener('click', onView);
       optTurn?.removeEventListener('change', onTurn);
       optPedestal?.removeEventListener('change', syncDisplay);
@@ -1295,6 +1505,7 @@ const initCabinet = () => {
       });
       textureCache.forEach((texture) => texture.dispose());
       textureCache.clear();
+      envRT.dispose();
       renderer.dispose();
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
     };
