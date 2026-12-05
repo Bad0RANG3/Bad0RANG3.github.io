@@ -84,7 +84,7 @@ export const cabinetFigures: readonly CabinetFigure[] = [
   {
     id: 'seia',
     index: '01',
-    name: '圣园弥香',
+    name: '百合园圣娅',
     role: 'Seia',
     series: '蔚蓝档案',
     shelf: 'BLUE ARCHIVE / TRINITY',
@@ -116,7 +116,7 @@ export const cabinetFigures: readonly CabinetFigure[] = [
       textures: '17 内嵌',
     },
     downloads: [
-      { file: '/models/blue-archive/seia.glb', label: '圣园弥香 GLB', meta: '5.1 MB · 5 段动画' },
+      { file: '/models/blue-archive/seia.glb', label: '百合园圣娅 GLB', meta: '5.1 MB · 5 段动画' },
     ],
     source: 'bluearchive.wiki',
     sourceUrl: 'https://bluearchive.wiki/wiki/Models',
@@ -125,7 +125,7 @@ export const cabinetFigures: readonly CabinetFigure[] = [
   {
     id: 'seia-swim',
     index: '02',
-    name: '圣园弥香 · 泳装',
+    name: '百合园圣娅 · 泳装',
     role: 'Seia (Swimsuit)',
     series: '蔚蓝档案',
     shelf: 'BLUE ARCHIVE / TRINITY',
