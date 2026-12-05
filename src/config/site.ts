@@ -27,6 +27,7 @@ export const siteConfig = {
     { href: ROUTES.POSTS, label: '文章' },
     { href: ROUTES.THOUGHTS, label: '碎碎念' },
     { href: ROUTES.PROJECTS, label: '项目' },
+    { href: ROUTES.CABINET, label: '手办柜' },
     { href: ROUTES.TOOLS, label: '工具' },
     { href: ROUTES.ARCHIVE, label: '归档' },
     { href: ROUTES.ABOUT, label: '关于' },

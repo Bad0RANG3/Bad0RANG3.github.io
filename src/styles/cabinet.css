@@ -582,26 +582,6 @@ html[data-theme="paper-dark"] .cab-body {
   outline-offset: 2px;
 }
 
-.cab-back-link {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  width: fit-content;
-  margin: 1.5rem auto 0;
-  color: rgba(var(--rgb-base-content), 0.7);
-  font-size: var(--type-small);
-  font-weight: var(--weight-display);
-  text-decoration: none;
-}
-.cab-back-link:hover {
-  color: var(--color-primary);
-}
-.cab-back-link:focus-visible {
-  outline: 2px solid var(--fx-accent);
-  outline-offset: 3px;
-  border-radius: 0.35rem;
-}
-
 /* ---------- 响应式 ---------- */
 @media (max-width: 980px) {
   .cab-body {

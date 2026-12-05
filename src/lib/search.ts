@@ -1,6 +1,7 @@
 import { getPublishedPosts, getThoughts } from './content';
 import { projects } from '../config/projects';
 import { tools } from '../config/tools';
+import { cabinetFigures } from '../config/figure-cabinet';
 import { postPath, ROUTES, thoughtAnchor, toolPath } from '../config/routes';
 import { withBase } from './urls';
 
@@ -107,5 +108,17 @@ export async function getSearchDocuments(): Promise<SearchDocument[]> {
     type: 'tool',
     url: withBase(toolPath(tool.slug)),
   }));
-  return [...postDocuments, ...thoughtDocuments, ...projectDocuments, ...toolDocuments];
+  const cabinetDocument: SearchDocument = {
+    slug: 'cabinet',
+    title: '赛博手办柜',
+    description: `${cabinetFigures.map((figure) => figure.name).join(' / ')} 的 3D 手办柜：模型、骨骼、姿态与贴图在线实时预览。`,
+    body: `赛博手办柜 3D 模型 查看器 手办 蔚蓝档案 Blue Archive 百合园圣娅 圣娅 圣亚 Seia 泳装 生死狙击 4399 猫女特工 cia_girl 骨骼 蒙皮 glTF WebGL 动画 姿态 ${cabinetFigures.map((figure) => `${figure.name} ${figure.role} ${figure.series}`).join(' ')}`,
+    tags: ['3D', '模型', '手办柜', '蔚蓝档案'],
+    category: '手办柜',
+    date: '',
+    featured: true,
+    type: 'project',
+    url: withBase(`${ROUTES.CABINET}/`),
+  };
+  return [...postDocuments, ...thoughtDocuments, cabinetDocument, ...projectDocuments, ...toolDocuments];
 }

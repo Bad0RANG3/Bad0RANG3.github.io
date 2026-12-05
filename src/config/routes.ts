@@ -11,6 +11,7 @@ export const ROUTES = {
   POSTS: '/posts',
   PROJECTS: '/projects',
   THOUGHTS: '/thoughts',
+  CABINET: '/cabinet',
   TOOLS: '/tools',
   ARCHIVE: '/archive',
   ABOUT: '/about',

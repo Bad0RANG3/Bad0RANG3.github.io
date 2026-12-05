@@ -89,7 +89,7 @@ try {
     'index.html', '404.html', 'about/index.html', 'archive/index.html',
     'posts/index.html', 'projects/index.html', 'thoughts/index.html',
     'tags/index.html', 'series/index.html', 'explore/index.html', 'privacy/index.html',
-    'tools/index.html', 'atom.xml', 'feed.json', 'manifest.webmanifest', 'offline/index.html', 'sw.js',
+    'cabinet/index.html', 'tools/index.html', 'atom.xml', 'feed.json', 'manifest.webmanifest', 'offline/index.html', 'sw.js',
     'rss.xml', 'robots.txt', 'sitemap-index.xml', 'sitemap-0.xml', 'search-index.json',
   ];
   for (const relative of required) if (!await isFile(path.join(options.distDir, relative))) fail(`Missing dist/${relative}`);

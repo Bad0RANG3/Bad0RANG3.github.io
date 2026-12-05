@@ -1,9 +1,9 @@
 ---
-import { withBase } from '../../lib/urls';
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import PageHeader from '../../components/ui/PageHeader.astro';
-import { cabinetFigures, cabinetViews } from '../../config/figure-cabinet';
-import '../../styles/tools/figure-cabinet.css';
+import { withBase } from '../lib/urls';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHeader from '../components/ui/PageHeader.astro';
+import { cabinetFigures, cabinetViews } from '../config/figure-cabinet';
+import '../styles/cabinet.css';
 
 const [first] = cabinetFigures;
 const totalTris = cabinetFigures.reduce((sum, figure) => {
@@ -197,11 +197,9 @@ const stageData = cabinetFigures.map((figure) => ({
         </div>
       </div>
     </div>
-
-    <a class="cab-back-link" href={withBase('/tools/')}>← 返回工具箱</a>
   </div>
 </BaseLayout>
 
 <script>
-  import '../../scripts/figure-cabinet';
+  import '../scripts/figure-cabinet';
 </script>
