@@ -378,28 +378,36 @@ export class RealFFT {
 
     const half = this.halfSize;
     const scale = this.magScale;
+    const mags = this.mags;
 
-    const dcNyquist = Math.fround(2.0 * Math.fround(Math.hypot(real[0], real[half])));
-    this.mags[0] = Math.fround(dcNyquist * scale);
+    const r0 = real[0];
+    const rh = real[half];
+    const dcNyquist = Math.fround(2.0 * Math.fround(Math.sqrt(r0 * r0 + rh * rh)));
+    mags[0] = Math.fround(dcNyquist * scale);
 
     for (let k = 1; k < half; k++) {
-      const mag = Math.fround(2.0 * Math.fround(Math.hypot(real[k], imag[k])));
-      this.mags[k] = Math.fround(mag * scale);
+      const rk = real[k];
+      const ik = imag[k];
+      const mag = Math.fround(2.0 * Math.fround(Math.sqrt(rk * rk + ik * ik)));
+      mags[k] = Math.fround(mag * scale);
     }
 
-    return this.mags;
+    return mags;
   }
 
   public static bands(
     mags: Float32Array | number[],
     binWidth: number,
     layout: BandLayout,
-    cleanAssignment = false
+    cleanAssignment = false,
+    out?: number[]
   ): number[] {
     const count = layout.count;
     if (count <= 0 || mags.length === 0) return [];
     const kFactor = 2.0 * Math.sqrt(8.0 / 3.0);
-    const row: number[] = new Array(count).fill(0.0);
+    const row: number[] = out && out.length === count ? out : new Array(count);
+    row.fill(0.0);
+    const edges = layout.edges;
     let band = 0;
 
     for (let k = 0; k < mags.length; k++) {
@@ -407,19 +415,19 @@ export class RealFFT {
       const m = mags[k];
 
       if (cleanAssignment) {
-        if (f < layout.edges[0] || f >= layout.edges[count]) continue;
-        while (band + 1 < count && f >= layout.edges[band + 1]) {
+        if (f < edges[0] || f >= edges[count]) continue;
+        while (band + 1 < count && f >= edges[band + 1]) {
           band++;
         }
         row[band] += m;
         continue;
       }
 
-      const lo = layout.edges[band];
-      const hi = layout.edges[band + 1];
+      const lo = edges[band];
+      const hi = edges[band + 1];
       if (f < lo || f > hi) {
         if (band + 1 < count && f >= hi) {
-          while (band + 1 < count && f >= layout.edges[band + 1]) {
+          while (band + 1 < count && f >= edges[band + 1]) {
             band++;
           }
         }
@@ -528,6 +536,8 @@ export class SpectrumChain {
 
   private history: [number[], number[], number[]];
   private slow: number[];
+  private readonly valueBuf: number[];
+  private readonly smoothedBuf: number[];
   public readonly output: number[];
 
   constructor(bandCount: number, layout: BandLayout, profile: TuningProfile) {
@@ -545,6 +555,8 @@ export class SpectrumChain {
       new Array(n).fill(0.0),
     ];
     this.slow = new Array(n).fill(0.0);
+    this.valueBuf = new Array(n).fill(0.0);
+    this.smoothedBuf = new Array(n).fill(0.0);
     this.output = new Array(n).fill(0.0);
   }
 
@@ -558,7 +570,7 @@ export class SpectrumChain {
     const n = this.output.length;
     if (n === 0) return [];
 
-    const value: number[] = new Array(n);
+    const value = this.valueBuf;
     for (let i = 0; i < n; i++) {
       const energy = i < acc.length ? acc[i] : 0.0;
       const raw = energy * this.gain[i];
@@ -571,7 +583,8 @@ export class SpectrumChain {
       this.slow[i] += (value[i] - this.slow[i]) * alpha;
     }
 
-    const smoothed: number[] = new Array(n).fill(0.0);
+    const smoothed = this.smoothedBuf;
+    smoothed.fill(0.0);
     for (let k = 0; k < profile.referenceKernel.length; k++) {
       const weight = profile.referenceKernel[k];
       const src = this.history[Math.min(k, 2)];
@@ -591,21 +604,21 @@ export class SpectrumChain {
       this.output[i] = Math.fround(Math.min(1.0, Math.max(0.0, value[i] + amount * rise * shape)));
     }
 
-    this.history[2] = [...this.history[1]];
-    this.history[1] = [...this.history[0]];
-    this.history[0] = [...value];
+    // Rotate preallocated history slots in place instead of cloning 3 arrays per frame.
+    const oldest = this.history[2];
+    this.history[2] = this.history[1];
+    this.history[1] = this.history[0];
+    this.history[0] = oldest;
+    for (let i = 0; i < n; i++) oldest[i] = value[i];
 
     return this.output;
   }
 
   public reset(): void {
-    const n = this.output.length;
-    this.history = [
-      new Array(n).fill(0.0),
-      new Array(n).fill(0.0),
-      new Array(n).fill(0.0),
-    ];
-    this.slow = new Array(n).fill(0.0);
+    this.history[0].fill(0.0);
+    this.history[1].fill(0.0);
+    this.history[2].fill(0.0);
+    this.slow.fill(0.0);
     this.output.fill(0.0);
   }
 }
@@ -635,6 +648,11 @@ export class SpectrumAnalyzer {
   private readonly baseLayout: BandLayout;
   private readonly chain: SpectrumChain;
   private readonly windowBuf: Float32Array;
+  private readonly zeroBuf: number[];
+  private readonly baseMagsBuf: number[];
+  private readonly coarseBuf: number[];
+  private readonly rowsBuf: number[];
+  private readonly accBuf: number[];
 
   constructor(options: SpectrumAnalyzerOptions = {}) {
     const bandCount = Math.max(1, options.bandCount ?? 6);
@@ -666,6 +684,11 @@ export class SpectrumAnalyzer {
     );
 
     this.chain = new SpectrumChain(bandCount, this.layout, tuningProfile);
+    this.zeroBuf = new Array(bandCount).fill(0.0);
+    this.baseMagsBuf = new Array(this.baseLayout.count).fill(0.0);
+    this.coarseBuf = new Array(Math.min(6, this.baseLayout.count)).fill(0.0);
+    this.rowsBuf = new Array(this.layout.count).fill(0.0);
+    this.accBuf = new Array(this.layout.count).fill(0.0);
   }
 
   public pushSamples(pcm: Float32Array | number[]): void {
@@ -679,7 +702,7 @@ export class SpectrumAnalyzer {
 
     if (mags.length === 0) {
       return this.chain.step(
-        new Array(this.bandCount).fill(0.0),
+        this.zeroBuf,
         dt,
         this.reactivity,
         this.noiseGateScale,
@@ -689,8 +712,8 @@ export class SpectrumAnalyzer {
 
     const binWidth = this.sampleRate / this.windowSize;
 
-    const baseMags = RealFFT.bands(mags, binWidth, this.baseLayout, false);
-    const coarse: number[] = new Array(Math.min(6, baseMags.length));
+    const baseMags = RealFFT.bands(mags, binWidth, this.baseLayout, false, this.baseMagsBuf);
+    const coarse = this.coarseBuf;
     for (let i = 0; i < coarse.length; i++) {
       coarse[i] = baseMags[i] / this.tuningProfile.windowCalibration[i];
     }
@@ -699,9 +722,9 @@ export class SpectrumAnalyzer {
     if (this.bandCount <= 6) {
       acc = coarse;
     } else {
-      const rows = RealFFT.bands(mags, binWidth, this.layout, true);
+      const rows = RealFFT.bands(mags, binWidth, this.layout, true, this.rowsBuf);
       const weights = this.layout.densityScale;
-      acc = new Array(this.layout.count).fill(0.0);
+      acc = this.accBuf;
       for (let i = 0; i < this.layout.count; i++) {
         const p = Math.min(Math.max(this.layout.parent[i], 0), 5);
         const scale = this.tuningProfile.windowCalibration[p];
@@ -828,27 +851,58 @@ export class CapsuleSpringFollower {
     const omega = (2.0 * Math.PI) / Math.max(0.001, this.solver.response);
     const zeta = this.solver.dampingFraction;
     const maxStep = 1.0 / 120.0;
+    const edge = 0.0001;
+    const limit = Math.min(this.count, targets.length);
+    const positions = this.positions;
+    const velocities = this.velocities;
     let remaining = dt;
 
     while (remaining > 0.0) {
       const stepDt = Math.min(remaining, maxStep);
-      const limit = Math.min(this.count, targets.length);
-      for (let i = 0; i < limit; i++) {
-        const { position, velocity } = CapsuleSpringSolver.step(
-          this.positions[i],
-          this.velocities[i],
-          targets[i],
-          omega,
-          zeta,
-          stepDt
-        );
-        this.positions[i] = position;
-        this.velocities[i] = velocity;
+      if (zeta < 1.0 - edge) {
+        const omegaD = omega * Math.sqrt(Math.max(0.0, 1.0 - zeta * zeta));
+        const invOmegaD = 1.0 / Math.max(1e-12, omegaD);
+        const e = Math.exp(-zeta * omega * stepDt);
+        const cosw = Math.cos(omegaD * stepDt);
+        const sinw = Math.sin(omegaD * stepDt);
+        for (let i = 0; i < limit; i++) {
+          const target = targets[i];
+          const a = positions[i] - target;
+          const b = (velocities[i] + zeta * omega * a) * invOmegaD;
+          const acbs = a * cosw + b * sinw;
+          positions[i] = target + e * acbs;
+          velocities[i] = e * (-zeta * omega * acbs + omegaD * (-a * sinw + b * cosw));
+        }
+      } else if (zeta <= 1.0 + edge) {
+        const e = Math.exp(-omega * stepDt);
+        for (let i = 0; i < limit; i++) {
+          const target = targets[i];
+          const a = positions[i] - target;
+          const b = velocities[i] + omega * a;
+          const ab = a + b * stepDt;
+          positions[i] = target + ab * e;
+          velocities[i] = (b - omega * ab) * e;
+        }
+      } else {
+        const s = Math.sqrt(Math.max(0.0, zeta * zeta - 1.0));
+        const r1 = -omega * (zeta - s);
+        const r2 = -omega * (zeta + s);
+        const denom = r2 - r1;
+        const e1 = Math.exp(r1 * stepDt);
+        const e2 = Math.exp(r2 * stepDt);
+        for (let i = 0; i < limit; i++) {
+          const target = targets[i];
+          const d0 = positions[i] - target;
+          const c2 = Math.abs(denom) > 1e-12 ? (velocities[i] - r1 * d0) / denom : 0.0;
+          const c1 = d0 - c2;
+          positions[i] = target + c1 * e1 + c2 * e2;
+          velocities[i] = c1 * r1 * e1 + c2 * r2 * e2;
+        }
       }
       remaining -= stepDt;
     }
 
-    return this.positions;
+    return positions;
   }
 
   public isSettled(
@@ -993,6 +1047,7 @@ export class AlwaveCanvasRenderer {
   private readonly playSolver: CapsuleSpringSolver;
   private readonly pauseSolver: CapsuleSpringSolver;
   private readonly follower: CapsuleSpringFollower;
+  private readonly silence: number[];
 
   private cssWidth = 0;
   private cssHeight = 0;
@@ -1023,13 +1078,14 @@ export class AlwaveCanvasRenderer {
     );
 
     this.follower = new CapsuleSpringFollower(this.bandCount, this.playSolver);
+    this.silence = new Array(this.bandCount).fill(0.0);
 
     this.resize();
   }
 
   /** True once every capsule has reached its dot and stopped moving. */
   public get settled(): boolean {
-    return this.follower.isSettled(new Array(this.bandCount).fill(0.0));
+    return this.follower.isSettled(this.silence);
   }
 
   public setPlaying(playing: boolean): void {
@@ -1064,10 +1120,7 @@ export class AlwaveCanvasRenderer {
       this.setPlaying(isPlaying);
     }
 
-    const targets = this.isPlaying
-      ? energyTargets
-      : new Array(this.bandCount).fill(0.0);
-
+    const targets = this.isPlaying ? energyTargets : this.silence;
     const positions = this.follower.step(targets, dt);
 
     const ctx = this.ctx;
@@ -1076,54 +1129,47 @@ export class AlwaveCanvasRenderer {
     const height = this.cssHeight;
     if (width <= 0 || height <= 0) return;
 
-    ctx.save();
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    const metrics = CapsuleMetrics.centered(
-      width,
-      height,
-      this.bandCount,
-      this.capsuleWidth,
-      this.capsuleSpacing,
-      this.maxHeightRatio,
-      this.widthExpansion
-    );
+    const count = this.bandCount;
+    const barW = this.capsuleWidth;
+    const spacing = this.capsuleSpacing;
+    const stepX = barW + spacing;
+    const totalWidth = count * barW + Math.max(0, count - 1) * spacing;
+    const originX = (width - totalWidth) * 0.5 + barW * 0.5;
+    const centerY = height * 0.5;
+    const minH = barW;
+    const spanH = height * this.maxHeightRatio - minH;
+    const widthExp = this.widthExpansion;
+    const hasRoundRect = typeof ctx.roundRect === 'function';
 
     ctx.fillStyle = this.color;
-    for (let i = 0; i < this.bandCount; i++) {
-      const normH = i < positions.length ? positions[i] : 0.0;
-      const rect = metrics.frame(i, normH);
-      this.drawCapsule(rect.x, rect.y, rect.width, rect.height, rect.cornerRadius);
-    }
-
-    ctx.restore();
-  }
-
-  private drawCapsule(
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    radius: number
-  ): void {
-    const ctx = this.ctx;
-    const r = Math.min(radius, width * 0.5, height * 0.5);
-
+    // The six capsules never overlap, so batching all subpaths into a single
+    // fill() cuts per-frame Canvas2D draw calls by 6x with identical pixels.
     ctx.beginPath();
-    if (typeof ctx.roundRect === 'function') {
-      ctx.roundRect(x, y, width, height, r);
-    } else {
-      ctx.moveTo(x + r, y);
-      ctx.lineTo(x + width - r, y);
-      ctx.arcTo(x + width, y, x + width, y + r, r);
-      ctx.lineTo(x + width, y + height - r);
-      ctx.arcTo(x + width, y + height, x + width - r, y + height, r);
-      ctx.lineTo(x + r, y + height);
-      ctx.arcTo(x, y + height, x, y + height - r, r);
-      ctx.lineTo(x, y + r);
-      ctx.arcTo(x, y, x + r, y, r);
-      ctx.closePath();
+    for (let i = 0; i < count; i++) {
+      const raw = i < positions.length ? positions[i] : 0.0;
+      const value = raw < 0.0 ? 0.0 : raw > 1.0 ? 1.0 : raw;
+      const h = minH + spanH * value;
+      const w = barW * (1.0 + widthExp * value);
+      const x = originX + i * stepX - w * 0.5;
+      const y = centerY - h * 0.5;
+      const r = Math.min(w * 0.5, h * 0.5);
+      if (hasRoundRect) {
+        ctx.roundRect(x, y, w, h, r);
+      } else {
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.arcTo(x + w, y, x + w, y + r, r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+        ctx.lineTo(x + r, y + h);
+        ctx.arcTo(x, y + h, x, y + h - r, r);
+        ctx.lineTo(x, y + r);
+        ctx.arcTo(x, y, x + r, y, r);
+        ctx.closePath();
+      }
     }
     ctx.fill();
   }

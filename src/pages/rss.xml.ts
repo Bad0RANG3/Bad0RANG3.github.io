@@ -32,10 +32,12 @@ const absolutize = (html: string) => html
 // `<pre>` are dropped — the text is already entity-escaped, so what remains is
 // the exact command the reader came for, and `<pre><code>` still renders as a
 // code block everywhere.
-const stripCodeMarkup = (html: string) => html.replace(
-  /<pre\b[^>]*>([\s\S]*?)<\/pre>/g,
-  (_match, body: string) => `<pre><code>${body.replace(/<[^>]*>/g, '')}</code></pre>`,
-);
+const stripCodeMarkup = (html: string) => html
+  .replace(/<div class="code-(?:block|tabs)-bar"[\s\S]*?<\/div>(?=\s*(?:<pre\b|<div class="code-tabs-panels"))/g, '')
+  .replace(
+    /<pre\b[^>]*>([\s\S]*?)<\/pre>/g,
+    (_match, body: string) => `<pre><code>${body.replace(/<[^>]*>/g, '')}</code></pre>`,
+  );
 
 // The same argument applies to the rest of the article: `class`, `style`,
 // `data-*`, `role`, `aria-*`, `loading`, `decoding` and `fetchpriority` all

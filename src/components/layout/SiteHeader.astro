@@ -38,7 +38,7 @@ const playerLyrics = withBase(player.lyrics);
       aria-controls="site-island-panel"
       aria-label={`展开 ${player.title} 的播放器`}
     >
-      <img class="island-mini-art" src={playerCover} srcset={playerCoverSrcSet} sizes="26px" alt="" width="32" height="32" loading="eager" />
+      <img class="island-mini-art" src={playerCover} srcset={playerCoverSrcSet} sizes="26px" alt="" width="32" height="32" loading="eager" decoding="async" />
       {/* The capsule spectrum is painted here by `player.ts`: the canvas box is
           the geometry, the fallback `width`/`height` attributes only keep the
           intrinsic ratio sane before the renderer takes over. */}
@@ -47,7 +47,7 @@ const playerLyrics = withBase(player.lyrics);
 
     <div class="island-panel island-player-panel" id="site-island-panel">
       <div class="island-player-heading">
-        <img class="island-player-art" src={playerCover} srcset={playerCoverSrcSet} sizes="60px" alt={`${player.album} 封面`} width="96" height="96" loading="eager" />
+        <img class="island-player-art" src={playerCover} srcset={playerCoverSrcSet} sizes="60px" alt={`${player.album} 封面`} width="96" height="96" loading="lazy" decoding="async" />
         <div class="island-player-copy">
           <span class="island-player-title">{player.title}</span>
           <span class="island-player-artist">{player.artist}</span>

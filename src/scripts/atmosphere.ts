@@ -12,73 +12,107 @@ import keyframes from '../data/atmosphere-keyframes.json';
 // frame deltas, which is what keeps the five-second period wall-clock exact —
 // the field moves the same distance per second at 24 Hz and at 240 Hz.
 //
-// "No ceiling" is not the same as "no budget". Nothing here is requested from
-// a timer and no extra frame is ever scheduled for a paint that already
-// happened, so the loop costs exactly the frames the display was going to run.
-// The rest of the file keeps the cheap parts cheap: the backdrop buffer is
-// capped at 1 device pixel per CSS pixel, keyframes are column-major typed
-// arrays sampled without allocation, and devices that declare themselves small
-// get a still frame instead of a loop.
+// Performance architecture:
+// - Keyframes are stored compacted (leading/trailing constants trimmed, binary
+//   opacity stored as [start, end) intervals) and expanded once into frame-major
+//   Float32Arrays (`frame * count + track`) for sequential cache-friendly reads.
+// - Each of the 20 frame segments precomputes two tiny Uint8Arrays: `solid`
+//   (opacity === 1 on both endpoints) and `fading` (opacity transitioning). Only
+//   the ~18 active circles per frame are visited instead of scanning all 87, and
+//   `globalAlpha` is set once for the entire solid batch.
+// - The context transform maps the 640 × 480 source space directly onto the
+//   backing store so every circle paints via `arc()` without per-circle scaling.
 const PERIOD = 5000;
-// Where the loop parks when it must not animate. A frozen progress 0 frame is
-// nearly empty — most circles have not faded in yet — so the still image comes
-// from the busiest part of the loop instead.
 const STILL_PROGRESS = 0.34;
-// The source SVG stretches with the viewport (`preserveAspectRatio="none"` and
-// `background-size: 100% 100%`), so both positions and radii scale per axis.
 const SOURCE_WIDTH = 640;
 const SOURCE_HEIGHT = 480;
 const ALPHA = 0.11;
+const TAU = Math.PI * 2;
 const DARK = 'rgb(147, 161, 255)';
 const LIGHT = 'rgb(84, 103, 232)';
-
-// The source data gives every track 21 keyframes and pads its own tail by
-// repeating the final value. The file therefore stores each property only up to
-// its last changing keyframe (`k[track][property]`) and this is where the rest
-// is put back. Dropping those repeats would be lossless for the *value* but not
-// for the *timing*: the sampler spreads whatever it is given across the whole
-// five-second period, so a shortened array would keep drifting where the
-// original had already settled.
 const FRAMES = 21;
+const SEGMENTS = FRAMES - 1;
 
-/**
- * Column-major keyframe views. Rebuilding four typed arrays once and slicing a
- * view per track means the paint loop never touches a boxed number, never
- * allocates, and never looks a property up by name.
- */
-const buildTracks = () => {
-  const count = keyframes.k.length;
-  const columns = [keyframes.x, keyframes.y, keyframes.radius, keyframes.opacity].map((values, property) => {
-    const column = new Float32Array(count * FRAMES);
-    let read = 0;
-    for (let index = 0; index < count; index += 1) {
-      const stored = keyframes.k[index][property];
-      const base = index * FRAMES;
-      for (let frame = 0; frame < stored; frame += 1) column[base + frame] = values[read + frame];
-      for (let frame = stored; frame < FRAMES; frame += 1) column[base + frame] = values[read + stored - 1];
-      read += stored;
+interface TimelineData {
+  count: number;
+  x: Float32Array;
+  y: Float32Array;
+  r: Float32Array;
+  o: Float32Array;
+  solid: Uint8Array[];
+  fading: Uint8Array[];
+}
+
+const buildTimeline = (): TimelineData => {
+  const count = keyframes.n;
+  const x = new Float32Array(FRAMES * count);
+  const y = new Float32Array(FRAMES * count);
+  const r = new Float32Array(FRAMES * count);
+  const o = new Float32Array(FRAMES * count);
+  const meta = keyframes.m;
+  const kx = keyframes.x;
+  const ky = keyframes.y;
+  const kr = keyframes.r;
+
+  let read = 0;
+  for (let track = 0; track < count; track += 1) {
+    const mBase = track * 4;
+    const lead = meta[mBase];
+    const len = meta[mBase + 1];
+    const oStart = meta[mBase + 2];
+    const oEnd = meta[mBase + 3];
+    const xFirst = kx[read];
+    const yFirst = ky[read];
+    const rFirst = kr[read];
+    const xLast = kx[read + len - 1];
+    const yLast = ky[read + len - 1];
+    const rLast = kr[read + len - 1];
+
+    for (let f = 0; f < lead; f += 1) {
+      const slot = f * count + track;
+      x[slot] = xFirst;
+      y[slot] = yFirst;
+      r[slot] = rFirst;
     }
-    return column;
-  });
-  const view = (column: Float32Array, index: number) => column.subarray(index * FRAMES, (index + 1) * FRAMES);
-  return Array.from({ length: count }, (_, index) => ({
-    x: view(columns[0], index),
-    y: view(columns[1], index),
-    radius: view(columns[2], index),
-    opacity: view(columns[3], index),
-  }));
+    for (let j = 0; j < len; j += 1) {
+      const slot = (lead + j) * count + track;
+      x[slot] = kx[read + j];
+      y[slot] = ky[read + j];
+      r[slot] = kr[read + j];
+    }
+    for (let f = lead + len; f < FRAMES; f += 1) {
+      const slot = f * count + track;
+      x[slot] = xLast;
+      y[slot] = yLast;
+      r[slot] = rLast;
+    }
+    for (let f = oStart; f < oEnd; f += 1) {
+      o[f * count + track] = 1;
+    }
+    read += len;
+  }
+
+  const solid: Uint8Array[] = new Array(SEGMENTS);
+  const fading: Uint8Array[] = new Array(SEGMENTS);
+  for (let seg = 0; seg < SEGMENTS; seg += 1) {
+    const base0 = seg * count;
+    const base1 = (seg + 1) * count;
+    const solidList: number[] = [];
+    const fadingList: number[] = [];
+    for (let track = 0; track < count; track += 1) {
+      const o0 = o[base0 + track];
+      const o1 = o[base1 + track];
+      if (o0 === 1 && o1 === 1) solidList.push(track);
+      else if (o0 > 0 || o1 > 0) fadingList.push(track);
+    }
+    solid[seg] = new Uint8Array(solidList);
+    fading[seg] = new Uint8Array(fadingList);
+  }
+
+  return { count, x, y, r, o, solid, fading };
 };
 
-const tracks = buildTracks();
-
-/** Linear interpolation across one track's keyframes at `progress` in [0, 1). */
-const at = (values: Float32Array, progress: number) => {
-  const last = values.length - 1;
-  const index = progress * last;
-  const first = index | 0;
-  const value = values[first];
-  return value + (values[first < last ? first + 1 : first] - value) * (index - first);
-};
+const timeline = buildTimeline();
 
 export const startAtmosphere = () => {
   const canvas = document.getElementById('atmosphere-canvas');
@@ -88,9 +122,6 @@ export const startAtmosphere = () => {
   canvas.dataset.bound = '1';
 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  // Two advisory hints. `hardwareConcurrency` exists everywhere this site runs;
-  // `deviceMemory` is Chromium-only and coarse, so a browser that does not
-  // report it simply keeps the animation.
   const cores = navigator.hardwareConcurrency || 0;
   const memory = (navigator as { deviceMemory?: number }).deviceMemory;
   const still = (typeof memory === 'number' && memory > 0 && memory <= 2) || (cores > 0 && cores <= 2);
@@ -98,13 +129,13 @@ export const startAtmosphere = () => {
   const { signal } = controller;
   let width = 0;
   let height = 0;
-  let scaleX = 1;
-  let scaleY = 1;
   let frame = 0;
   let resizeFrame = 0;
   let lastFrame = 0;
   let elapsed = 0;
   let color = document.documentElement.dataset.theme === 'paper-dark' ? DARK : LIGHT;
+
+  const { count, x: xs, y: ys, r: rs, o: os, solid, fading } = timeline;
 
   const resize = () => {
     width = window.innerWidth;
@@ -112,32 +143,66 @@ export const startAtmosphere = () => {
     // The buffer stays at one pixel per CSS pixel. This layer is an 11% alpha
     // haze; a HiDPI backing store would only add fill cost and a texture upload
     // per frame for detail nobody can see.
-    canvas.width = width;
-    canvas.height = height;
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    scaleX = width / SOURCE_WIDTH;
-    scaleY = height / SOURCE_HEIGHT;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    context.setTransform(width / SOURCE_WIDTH, 0, 0, height / SOURCE_HEIGHT, 0, 0);
+    context.fillStyle = color;
   };
 
   const paint = () => {
     const progress = (elapsed % PERIOD) / PERIOD;
-    context.clearRect(0, 0, width, height);
+    const position = progress * SEGMENTS;
+    const first = position | 0;
+    const t = position - first;
+    const base0 = first * count;
+    const base1 = (first < SEGMENTS ? first + 1 : first) * count;
+    const solidTracks = solid[first < SEGMENTS ? first : SEGMENTS - 1];
+    const fadingTracks = fading[first < SEGMENTS ? first : SEGMENTS - 1];
+
+    context.clearRect(0, 0, SOURCE_WIDTH + 1, SOURCE_HEIGHT + 1);
     context.fillStyle = color;
-    for (let index = 0; index < tracks.length; index += 1) {
-      const track = tracks[index];
-      const opacity = at(track.opacity, progress);
+
+    if (solidTracks.length) {
+      context.globalAlpha = ALPHA;
+      for (let i = 0; i < solidTracks.length; i += 1) {
+        const track = solidTracks[i];
+        const i0 = base0 + track;
+        const i1 = base1 + track;
+        const x0 = xs[i0];
+        const y0 = ys[i0];
+        const r0 = rs[i0];
+        context.beginPath();
+        context.arc(
+          x0 + (xs[i1] - x0) * t,
+          y0 + (ys[i1] - y0) * t,
+          r0 + (rs[i1] - r0) * t,
+          0,
+          TAU,
+        );
+        context.fill();
+      }
+    }
+
+    for (let i = 0; i < fadingTracks.length; i += 1) {
+      const track = fadingTracks[i];
+      const i0 = base0 + track;
+      const i1 = base1 + track;
+      const o0 = os[i0];
+      const opacity = o0 + (os[i1] - o0) * t;
       if (opacity <= 0) continue;
-      const radius = at(track.radius, progress);
+      const x0 = xs[i0];
+      const y0 = ys[i0];
+      const r0 = rs[i0];
       context.globalAlpha = ALPHA * opacity;
       context.beginPath();
-      context.ellipse(
-        at(track.x, progress) * scaleX,
-        at(track.y, progress) * scaleY,
-        radius * scaleX,
-        radius * scaleY,
-        0, 0, Math.PI * 2,
+      context.arc(
+        x0 + (xs[i1] - x0) * t,
+        y0 + (ys[i1] - y0) * t,
+        r0 + (rs[i1] - r0) * t,
+        0,
+        TAU,
       );
       context.fill();
     }
@@ -155,9 +220,6 @@ export const startAtmosphere = () => {
     frame = 0;
     if (!canvas.isConnected) { stop(); return; }
     const motion = !reduceMotion.matches && !still;
-    // Advance the timeline by what actually elapsed, then ask for the next
-    // native frame. A tab that was hidden or a device that stalled simply
-    // resumes at the right point in the loop instead of jumping ahead.
     if (lastFrame && motion) elapsed += now - lastFrame;
     lastFrame = now;
     paint();

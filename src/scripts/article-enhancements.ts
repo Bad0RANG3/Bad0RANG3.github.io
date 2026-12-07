@@ -25,7 +25,7 @@ const cleanupArticleEnhancements = () => {
   cleanup?.();
 };
 
-const keepLinkInView = (container: HTMLElement, link: HTMLElement, instant = false) => {
+const keepLinkInView = (container: HTMLElement, link: HTMLElement, reduceMotion: boolean) => {
   const viewHeight = container.clientHeight;
   if (viewHeight <= 0) return;
   const linkTop = link.offsetTop;
@@ -34,7 +34,6 @@ const keepLinkInView = (container: HTMLElement, link: HTMLElement, instant = fal
   const margin = Math.min(72, viewHeight * 0.22);
   if (linkTop >= viewTop + margin && linkBottom <= viewTop + viewHeight - margin) return;
   const target = Math.max(0, linkTop - viewHeight * 0.36);
-  const reduceMotion = instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   container.scrollTo({ top: target, behavior: reduceMotion ? 'auto' : 'smooth' });
 };
 
@@ -59,9 +58,12 @@ const initArticleEnhancements = () => {
   // teardown is a single call and a listener can never outlive its element.
   const controller = new AbortController();
   const { signal } = controller;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const historyKey = SITE.READING_HISTORY_STORAGE_KEY;
   const slug = article.dataset.slug || '';
   let historyTimer = 0;
+  let measureTimer = 0;
+  let tocScrollTimer = 0;
   let pendingHistory: PendingHistory | null = null;
   let lastStoredProgress = -1;
   let lastProgressPct = -1;
@@ -92,8 +94,10 @@ const initArticleEnhancements = () => {
   const outline: OutlineEntry[] = [];
   const seenSlugs = new Set<string>();
 
+  const tocSlugOf = (link: HTMLAnchorElement) => link.dataset.tocLink || (link.getAttribute('href') || '').replace(/^#/, '');
+
   article.querySelectorAll<HTMLAnchorElement>('[data-toc-link]').forEach((link) => {
-    const id = link.dataset.tocLink || '';
+    const id = tocSlugOf(link);
     if (!id) return;
     const list = linksBySlug.get(id);
     if (list) list.push(link);
@@ -118,21 +122,33 @@ const initArticleEnhancements = () => {
   let scrollable = 0;
   let tocFabThreshold = 320;
   let tocFabVisible = false;
+  let desktopTocVisible = false;
 
   // Cache geometry when layout changes; scroll frames only read scrollY.
   // Completion ends at the prose, before recommendations and comments.
   const measure = () => {
+    measureTimer = 0;
+    const scrollY = window.scrollY;
     const bounds = body.getBoundingClientRect();
-    contentStart = Math.max(0, bounds.top + window.scrollY - 96);
-    scrollable = Math.max(1, bounds.bottom + window.scrollY - window.innerHeight - contentStart);
+    contentStart = Math.max(0, bounds.top + scrollY - 96);
+    scrollable = Math.max(1, bounds.bottom + scrollY - window.innerHeight - contentStart);
     if (mobileToc && mobileToc.getClientRects().length > 0) {
-      tocFabThreshold = Math.max(160, mobileToc.getBoundingClientRect().bottom + window.scrollY - 72);
+      tocFabThreshold = Math.max(160, mobileToc.getBoundingClientRect().bottom + scrollY - 72);
     } else {
       tocFabThreshold = Math.max(240, contentStart);
     }
+    desktopTocVisible = Boolean(tocScroll && tocScroll.getClientRects().length > 0);
     measuredOutline = outline.filter(({ heading }) => heading.getClientRects().length > 0);
-    headingPositions = measuredOutline.map(({ heading }) => heading.getBoundingClientRect().top + window.scrollY);
+    headingPositions = measuredOutline.map(({ heading }) => heading.getBoundingClientRect().top + scrollY);
     updateProgress();
+  };
+
+  // Coalesce bursts of resize, disclosure toggles and lazy image loads into one layout pass.
+  const scheduleMeasure = () => {
+    if (measureTimer) return;
+    measureTimer = window.setTimeout(() => {
+      if (!signal.aborted) measure();
+    }, 0);
   };
 
   const syncTocFab = () => {
@@ -178,9 +194,15 @@ const initArticleEnhancements = () => {
         link.classList.add('is-active');
         link.setAttribute('aria-current', 'location');
       });
-      if (tocScroll && tocScroll.offsetParent !== null) {
+      if (tocScroll && desktopTocVisible) {
         const desktopLink = desktopLinkBySlug.get(activeSlug);
-        if (desktopLink) keepLinkInView(tocScroll, desktopLink);
+        if (desktopLink) {
+          window.clearTimeout(tocScrollTimer);
+          tocScrollTimer = window.setTimeout(() => {
+            tocScrollTimer = 0;
+            if (!signal.aborted && desktopTocVisible) keepLinkInView(tocScroll, desktopLink, reducedMotion.matches);
+          }, 0);
+        }
       }
     }
 
@@ -245,8 +267,7 @@ const initArticleEnhancements = () => {
       resumeButton.className = 'btn-brutal reading-resume';
       resumeButton.textContent = `继续上次阅读（${Math.round(previous * 100)}%）`;
       resumeButton.addEventListener('click', () => {
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        window.scrollTo({ top: contentStart + scrollable * previous, behavior: reduceMotion ? 'auto' : 'smooth' });
+        window.scrollTo({ top: contentStart + scrollable * previous, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
         dismissResume();
       }, { signal });
       document.body.append(resumeButton);
@@ -303,12 +324,11 @@ const initArticleEnhancements = () => {
       const link = event.target.closest<HTMLAnchorElement>('[data-toc-link]');
       if (link) {
         event.preventDefault();
-        const id = link.dataset.tocLink || '';
+        const id = tocSlugOf(link);
         closeTocDrawer();
         const target = id ? document.getElementById(id) : null;
         if (target) {
-          const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+          target.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
           try { history.replaceState(null, '', `#${encodeURIComponent(id)}`); } catch {}
         }
       }
@@ -326,17 +346,18 @@ const initArticleEnhancements = () => {
 
   measure();
   const stopScroll = onScrollFrame(updateProgress);
-  window.addEventListener('resize', measure, { passive: true, signal });
-  window.addEventListener('load', measure, { once: true, signal });
-  article.addEventListener('load', measure, { capture: true, signal });
-  article.addEventListener('toggle', measure, { capture: true, signal });
-  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
-  observer?.observe(body);
+  window.addEventListener('resize', scheduleMeasure, { passive: true, signal });
+  window.addEventListener('load', scheduleMeasure, { once: true, signal });
+  article.addEventListener('load', scheduleMeasure, { capture: true, signal });
+  article.addEventListener('toggle', scheduleMeasure, { capture: true, signal });
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleMeasure) : null;
   observer?.observe(article);
-  void document.fonts.ready.then(() => { if (!signal.aborted) measure(); });
+  void document.fonts.ready.then(() => { if (!signal.aborted) scheduleMeasure(); });
 
   window.__b0ArticleEnhancementsCleanup = () => {
     stopScroll();
+    window.clearTimeout(measureTimer);
+    window.clearTimeout(tocScrollTimer);
     controller.abort();
     dismissResume();
     closeTocDrawer();

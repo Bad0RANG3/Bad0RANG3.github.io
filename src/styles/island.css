@@ -407,12 +407,6 @@
   white-space: nowrap;
 }
 
-.music-island .island-player-copy > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Title is the primary line, artist secondary — the same hierarchy the iPhone
    uses. The lyric (when present) is a quiet third line, not the headline. */
 .music-island .island-player-title {
@@ -813,10 +807,6 @@
 }
 
 @media (max-width: 640px) {
-  .music-island:not([data-open="true"]) {
-    width: min(196px, calc(100vw - 104px));
-  }
-
   .music-island[data-open="true"] {
     width: calc(100vw - 20px);
     height: calc((100vw - 20px) * 0.473);

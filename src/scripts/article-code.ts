@@ -1,48 +1,9 @@
 import { copyText } from '../lib/clipboard';
 
 export const initArticleCode = (article: HTMLElement, signal: AbortSignal) => {
-  // Code blocks: every block gets the same top bar — language on the left, copy
-  // chip on the right — so a plain fence and a tabbed group share one frame
-  // height and one place for the chip. A tabbed group already has its bar, so
-  // there the chip simply joins it instead of getting a second strip.
-  article.querySelectorAll('pre').forEach((pre) => {
-    if (pre.parentElement?.classList.contains('code-block')) return;
-    if (pre.closest('[data-code-tabs]')?.querySelector('[data-copy-code]')) return;
-
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.copyCode = '1';
-    button.className = 'code-copy';
-    button.textContent = '复制';
-    button.setAttribute('aria-label', '复制代码');
-
-    const group = pre.closest<HTMLElement>('[data-code-tabs]');
-    if (group) {
-      const tabsBar = group.querySelector<HTMLElement>('.code-tabs-bar');
-      if (!tabsBar) return;
-      tabsBar.append(button);
-      return;
-    }
-
-    const block = document.createElement('div');
-    block.className = 'code-block';
-    block.dataset.codeBlock = '1';
-    pre.replaceWith(block);
-
-    const bar = document.createElement('div');
-    bar.className = 'code-block-bar';
-    // An unlabelled fence renders as `text`; printing that would put a noise
-    // word on every ASCII diagram, so those bars keep only the copy chip.
-    const language = (pre.dataset.language ?? '').trim();
-    if (language && language !== 'text') {
-      const label = document.createElement('span');
-      label.className = 'code-lang';
-      label.textContent = language;
-      bar.append(label);
-    }
-    bar.append(button);
-    block.append(bar, pre);
-  });
+  // Code blocks and copy chips are wrapped at build time (`rehype-wrap-code.mjs`)
+  // so no `<pre>` subtree is detached or shifted after first paint.
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // Tabbed code groups. The markup is server-rendered, so the bar and panels
   // are already in place before this runs; without this script every panel
@@ -55,7 +16,7 @@ export const initArticleCode = (article: HTMLElement, signal: AbortSignal) => {
     if (tabs.length < 2 || tabs.length !== panels.length) return;
     const bar = group.querySelector<HTMLElement>('.code-tabs-tabs') ?? group.querySelector<HTMLElement>('.code-tabs-bar');
 
-    const activate = (index: number, focus = false) => {
+    const activate = (index: number, focus = false, scrollIntoView = true) => {
       const next = Math.min(Math.max(index, 0), tabs.length - 1);
       tabs.forEach((tab, position) => {
         const selected = position === next;
@@ -65,38 +26,39 @@ export const initArticleCode = (article: HTMLElement, signal: AbortSignal) => {
       });
       group.dataset.active = String(next);
       if (focus) tabs[next].focus();
-      // Keep the selected pill inside the bar's viewport on a phone.
-      if (bar) {
+      // Keep the selected pill inside the bar's viewport on a phone without
+      // forcing a layout read during the initial page-load pass.
+      if (bar && scrollIntoView) {
         const left = tabs[next].offsetLeft;
         const right = left + tabs[next].offsetWidth;
         if (left < bar.scrollLeft || right > bar.scrollLeft + bar.clientWidth) {
-          bar.scrollTo({ left: Math.max(0, left - 12), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+          bar.scrollTo({ left: Math.max(0, left - 12), behavior: reduceMotion.matches ? 'auto' : 'smooth' });
         }
       }
     };
 
     tabs.forEach((tab, index) => {
-      tab.addEventListener('click', () => activate(index), { signal });
+      tab.addEventListener('click', () => activate(index, false, true), { signal });
       tab.addEventListener('keydown', (event) => {
         if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
           event.preventDefault();
           const step = event.key === 'ArrowRight' ? 1 : -1;
-          activate((index + step + tabs.length) % tabs.length, true);
+          activate((index + step + tabs.length) % tabs.length, true, true);
           return;
         }
         if (event.key === 'Home' || event.key === 'End') {
           event.preventDefault();
-          activate(event.key === 'Home' ? 0 : tabs.length - 1, true);
+          activate(event.key === 'Home' ? 0 : tabs.length - 1, true, true);
         }
       }, { signal });
     });
 
     group.dataset.ready = '1';
-    activate(Number(group.dataset.active ?? 0) || 0);
+    activate(Number(group.dataset.active ?? 0) || 0, false, false);
   });
 
   // One delegated listener rather than one closure per block: the maimai
-  // reference post carries 40 code blocks, and every one of them used to keep
+  // reference post carries 40+ code blocks, and every one of them used to keep
   // its own listener alive for the whole visit.
   article.addEventListener('click', async (event) => {
     const button = event.target instanceof Element ? event.target.closest('[data-copy-code]') : null;

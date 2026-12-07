@@ -18,6 +18,12 @@ interface Breadcrumb {
   path: string;
 }
 
+interface PreloadImage {
+  href?: string;
+  srcset?: string;
+  sizes?: string;
+}
+
 interface Props {
   title?: string;
   description?: string;
@@ -33,6 +39,7 @@ interface Props {
   keywords?: string[];
   breadcrumbs?: Breadcrumb[];
   ambientMotion?: boolean;
+  preloadImage?: PreloadImage;
 }
 
 const {
@@ -50,6 +57,7 @@ const {
   keywords = [],
   breadcrumbs,
   ambientMotion = true,
+  preloadImage,
 } = Astro.props;
 
 const currentPath = Astro.url.pathname;
@@ -71,17 +79,16 @@ const latinRange = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+0
 const latinExtRange = 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF';
 // Every face is self-hosted so the site never blocks on a third-party CDN (and
 // the smoke test's no-external-font policy stays green). Google serves Roboto,
-// Playfair Display and JetBrains Mono as variable fonts, so one file per family
-// covers every weight the design uses: 300–700 for Roboto, 400–700 for
-// Playfair, 100–800 for the mono face.
+// Playfair Display and JetBrains Mono as variable fonts instanced to 400–700,
+// matching every weight the design uses while dropping unused axis ranges.
 const monoFontFaces = [
   ['jetbrains-mono-latin.woff2', 'normal', latinRange],
   ['jetbrains-mono-latin-ext.woff2', 'normal', latinExtRange],
   ['jetbrains-mono-latin-italic.woff2', 'italic', latinRange],
   ['jetbrains-mono-latin-ext-italic.woff2', 'italic', latinExtRange],
-].map(([file, style, range]) => `@font-face{font-family:"JetBrains Mono";src:url("${withBase(`/fonts/${file}`)}") format("woff2");font-weight:100 800;font-style:${style};font-display:swap;unicode-range:${range};}`).join('');
+].map(([file, style, range]) => `@font-face{font-family:"JetBrains Mono";src:url("${withBase(`/fonts/${file}`)}") format("woff2");font-weight:400 700;font-style:${style};font-display:swap;unicode-range:${range};}`).join('');
 const textFontFaces = [
-  ['Roboto', 'roboto-latin-var.woff2', '300 700', latinRange],
+  ['Roboto', 'roboto-latin-var.woff2', '400 700', latinRange],
   ['Playfair Display', 'playfair-display-latin-var.woff2', '400 700', latinRange],
 ].map(([family, file, weight, range]) => `@font-face{font-family:"${family}";src:url("${withBase(`/fonts/${file}`)}") format("woff2");font-weight:${weight};font-style:normal;font-display:swap;unicode-range:${range};}`).join('');
 const fontFaces = `${textFontFaces}${monoFontFaces}`;
@@ -163,26 +170,20 @@ const jsonLd = {
   <meta name="author" content={siteConfig.author.name}>
   <meta name="theme-color" id="meta-theme-color" content={SITE.THEME_COLOR}>
   <meta name="color-scheme" content="light dark">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href={primaryFontHref}>
+  {preloadImage && (
+    <link
+      rel="preload"
+      as="image"
+      href={preloadImage.srcset ? undefined : preloadImage.href}
+      imagesrcset={preloadImage.srcset}
+      imagesizes={preloadImage.sizes}
+      fetchpriority="high"
+    />
+  )}
   <ClientRouter />
   <style is:inline set:html={fontFaces}></style>
-  <script is:inline define:vars={{ themeStorageKey: SITE.THEME_STORAGE_KEY, themeLight, themeDark, themeColorLight, themeColorDark }}>
-    // Paint the resolved theme before first paint so the SSR light default
-    // never flashes over a dark preference. The rest of the controller lives
-    // in src/scripts/theme.ts, which is bundled and cached.
-    (function () {
-      try {
-        var media = window.matchMedia('(prefers-color-scheme: dark)');
-        var theme = localStorage.getItem(themeStorageKey);
-        if (theme !== themeDark && theme !== themeLight) theme = media.matches ? themeDark : themeLight;
-        var root = document.documentElement;
-        root.setAttribute('data-theme', theme);
-        root.style.colorScheme = theme === themeDark ? 'dark' : 'light';
-        root.setAttribute('data-theme-ready', 'true');
-        var meta = document.getElementById('meta-theme-color');
-        if (meta) meta.setAttribute('content', theme === themeDark ? themeColorDark : themeColorLight);
-      } catch (e) {}
-    })();
-  </script>
+  <script is:inline define:vars={{ k: SITE.THEME_STORAGE_KEY, l: themeLight, d: themeDark, cl: themeColorLight, cd: themeColorDark }}>try{var t=localStorage.getItem(k);if(t!==d&&t!==l)t=matchMedia('(prefers-color-scheme:dark)').matches?d:l;var r=document.documentElement;r.setAttribute('data-theme',t);r.style.colorScheme=t===d?'dark':'light';r.setAttribute('data-theme-ready','true');var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t===d?cd:cl)}catch(e){}</script>
   <meta name="robots" content={noindex ? "noindex, follow" : "index, follow"}>
 
   <link rel="canonical" href={canonicalUrl}>
@@ -190,7 +191,6 @@ const jsonLd = {
   <link rel="alternate" type="application/rss+xml" title={`${siteConfig.title} RSS`} href={withBase(ROUTES.RSS)}>
   <link rel="alternate" type="application/atom+xml" title={`${siteConfig.title} Atom`} href={withBase(ROUTES.ATOM)}>
   <link rel="alternate" type="application/feed+json" title={`${siteConfig.title} JSON Feed`} href={withBase(ROUTES.JSON_FEED)}>
-  <link rel="preload" as="font" type="font/woff2" crossorigin href={primaryFontHref}>
   <link rel="icon" href={withBase('/ico.ico')} type="image/x-icon">
 
   <!-- Open Graph -->
@@ -214,9 +214,6 @@ const jsonLd = {
   <meta name="twitter:image" content={socialImageUrl}>
   <meta name="twitter:image:alt" content={ogImageAlt ?? title}>
   {keywords.length > 0 && <meta name="keywords" content={keywords.join(', ')}>}
-
-  <!-- JSON-LD -->
-  <script is:inline type="application/ld+json" set:html={serializeJsonLd(jsonLd)}></script>
 </head>
 
   <body class:list={['site-body flex min-h-screen flex-col bg-base-100 text-base-content', isHomePage && 'page-home']}>
@@ -252,5 +249,6 @@ const jsonLd = {
   <button id="back-to-top" class="back-to-top fixed bottom-6 right-6 z-50" aria-label="回到顶部" title="回到顶部" transition:persist="back-to-top">
     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>
   </button>
+  <script is:inline type="application/ld+json" set:html={serializeJsonLd(jsonLd)}></script>
 </body>
 </html>

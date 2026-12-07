@@ -43,6 +43,9 @@ export {};
     let fallbackTried = false;
     let lyricTimeline = [];
     let lastLyricText = '';
+    let lastTotalDuration = -1;
+    let lastElapsedSec = -1;
+    let lastRemainingSec = -1;
     let audioContext = null;
     let analyser = null;
     let audioSourceNode = null;
@@ -70,7 +73,13 @@ export {};
     let visualizerTargets = visualizerSilence;
     const visualizerViews = [...document.querySelectorAll('[data-audio-visualizer]')]
       .filter((element) => element instanceof HTMLCanvasElement)
-      .map((canvas) => ({ canvas, renderer: null, fittedWidth: 0, fittedHeight: 0 }));
+      .map((canvas) => ({
+        canvas,
+        kind: canvas.dataset.audioVisualizer || '',
+        renderer: null,
+        fittedWidth: 0,
+        fittedHeight: 0,
+      }));
     let visualizerObserver = null;
 
     const setVolumeMenuOpen = (open) => {
@@ -83,7 +92,14 @@ export {};
       island.dataset.open = open ? 'true' : 'false';
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (!open) setVolumeMenuOpen(false);
-      else void loadLyrics().then(updateLyric);
+      else {
+        void loadLyrics().then(updateLyric);
+        const expanded = visualizerViews.find((view) => view.kind === 'expanded');
+        if (expanded?.renderer) {
+          fitVisualizerView(expanded);
+          expanded.renderer.render(visualizerTargets, 0, isVisualizerPlaying());
+        }
+      }
     };
 
     /* ------------------------------------------------------------------
@@ -240,7 +256,9 @@ export {};
     };
 
     const applyCoverAccent = async () => {
-      const art = island.querySelector('.island-player-art');
+      // Sample the eagerly-loaded pill thumbnail so the hidden expanded panel
+      // cover can stay `loading="lazy"` without delaying accent extraction.
+      const art = island.querySelector('.island-mini-art') || island.querySelector('.island-player-art');
       if (!(art instanceof HTMLImageElement)) return;
       try {
         if (!art.complete) {
@@ -310,11 +328,16 @@ export {};
       visualizerTargets = targets;
 
       let collapsing = false;
-      visualizerViews.forEach((view) => {
-        if (!view.renderer) return;
+      const isOpen = island.dataset.open === 'true';
+      for (let i = 0; i < visualizerViews.length; i += 1) {
+        const view = visualizerViews[i];
+        if (!view.renderer) continue;
+        // Skip painting the hidden expanded canvas while collapsed so steady
+        // playback only drives the visible pill canvas.
+        if (view.kind === 'expanded' && !isOpen) continue;
         view.renderer.render(targets, delta, playing);
         if (!playing && !view.renderer.settled) collapsing = true;
-      });
+      }
 
       if (playing) {
         setVisualizerMode('live');
@@ -416,14 +439,18 @@ export {};
     const updateLyric = () => {
       if (!lyricTimeline.length) return;
       const current = audio.currentTime || 0;
-      let next = current < lyricTimeline[0].time ? '前奏里，故事正准备开始。' : lyricTimeline[0].text;
-      for (let index = lyricTimeline.length - 1; index >= 0; index -= 1) {
-        if (current >= lyricTimeline[index].time) {
-          next = lyricTimeline[index].text;
-          break;
-        }
+      if (current < lyricTimeline[0].time) {
+        publishLyric('前奏里，故事正准备开始。');
+        return;
       }
-      publishLyric(next);
+      let low = 0;
+      let high = lyricTimeline.length;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if (lyricTimeline[mid].time <= current) low = mid + 1;
+        else high = mid;
+      }
+      publishLyric(lyricTimeline[Math.max(0, low - 1)].text);
     };
 
     const updateProgress = () => {
@@ -431,12 +458,23 @@ export {};
       const current = Math.min(total, audio.currentTime || 0);
       const progress = total > 0 ? `${(current / total) * 100}%` : '0%';
       if (scrubber instanceof HTMLInputElement) {
-        scrubber.max = String(total);
+        if (total !== lastTotalDuration) {
+          lastTotalDuration = total;
+          scrubber.max = String(total);
+        }
         scrubber.value = String(current);
         scrubber.style.setProperty('--player-progress', progress);
       }
-      if (elapsed) elapsed.textContent = formatTime(current);
-      if (duration) duration.textContent = `−${formatDuration(Math.max(0, total - current))}`;
+      const elapsedSec = Math.max(0, Math.floor(current));
+      if (elapsed && elapsedSec !== lastElapsedSec) {
+        lastElapsedSec = elapsedSec;
+        elapsed.textContent = formatTime(elapsedSec);
+      }
+      const remainingSec = Math.max(0, Math.round(total - current));
+      if (duration && remainingSec !== lastRemainingSec) {
+        lastRemainingSec = remainingSec;
+        duration.textContent = `−${formatDuration(remainingSec)}`;
+      }
       updateLyric();
     };
 

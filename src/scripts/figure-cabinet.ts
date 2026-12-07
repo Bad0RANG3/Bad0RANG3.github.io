@@ -23,37 +23,33 @@
 
 import { isConstrainedConnection } from '../lib/network';
 
-type Three = typeof import('three');
-type Group = InstanceType<Three['Group']>;
-type Object3D = InstanceType<Three['Object3D']>;
-type Texture = InstanceType<Three['Texture']>;
-type Mesh = InstanceType<Three['Mesh']>;
-type Material = InstanceType<Three['Material']>;
-type MeshStandard = InstanceType<Three['MeshStandardMaterial']>;
-type LineBasicMaterial = InstanceType<Three['LineBasicMaterial']>;
-type LineSegments = InstanceType<Three['LineSegments']>;
-type SkeletonHelper = InstanceType<Three['SkeletonHelper']>;
-type AnimationMixer = InstanceType<Three['AnimationMixer']>;
-type AnimationAction = InstanceType<Three['AnimationAction']>;
-type AnimationClip = InstanceType<Three['AnimationClip']>;
+type ThreeKit = typeof import('./cabinet-three');
+type Group = InstanceType<ThreeKit['Group']>;
+type Object3D = import('three').Object3D;
+type Texture = import('three').Texture;
+type Mesh = InstanceType<ThreeKit['Mesh']>;
+type Material = import('three').Material;
+type MeshStandard = import('three').MeshStandardMaterial;
+type LineBasicMaterial = InstanceType<ThreeKit['LineBasicMaterial']>;
+type LineSegments = InstanceType<ThreeKit['LineSegments']>;
+type SkeletonHelper = InstanceType<ThreeKit['SkeletonHelper']>;
+type AnimationMixer = InstanceType<ThreeKit['AnimationMixer']>;
+type AnimationAction = import('three').AnimationAction;
+type AnimationClip = import('three').AnimationClip;
 
 interface RendererKit {
-  THREE: Three;
-  GLTFLoader: typeof import('three/examples/jsm/loaders/GLTFLoader.js').GLTFLoader;
-  OrbitControls: typeof import('three/examples/jsm/controls/OrbitControls.js').OrbitControls;
+  THREE: ThreeKit;
+  GLTFLoader: ThreeKit['GLTFLoader'];
+  OrbitControls: ThreeKit['OrbitControls'];
 }
 
-/** three.js 与两个 addon 合成一个 promise：一次请求，本次会话内永久复用。 */
+/** tree-shaking 后的 three 子集与两个 addon 合并为单个 chunk：一次请求，本次会话内永久复用。 */
 let kitPromise: Promise<RendererKit> | undefined;
 const loadKit = (): Promise<RendererKit> => {
-  kitPromise ??= Promise.all([
-    import('three'),
-    import('three/examples/jsm/loaders/GLTFLoader.js'),
-    import('three/examples/jsm/controls/OrbitControls.js'),
-  ]).then(([three, gltf, orbit]) => ({
-    THREE: three,
-    GLTFLoader: gltf.GLTFLoader,
-    OrbitControls: orbit.OrbitControls,
+  kitPromise ??= import('./cabinet-three').then((kit) => ({
+    THREE: kit,
+    GLTFLoader: kit.GLTFLoader,
+    OrbitControls: kit.OrbitControls,
   }));
   return kitPromise;
 };
@@ -271,6 +267,10 @@ const initCabinet = () => {
   };
 
   const start = async () => {
+    // 与渲染器 chunk 并行预取首只手办的 GLB，消除「下完 three 再下 5 MB 模型」的串行瀑布。
+    const initialFigure = byId(mode) ?? firstFigure;
+    void fetchGlb(initialFigure.glb).catch(() => {});
+
     let kit: RendererKit;
     try {
       announce('正在载入渲染器…');
@@ -289,7 +289,7 @@ const initCabinet = () => {
     const startHeight = Math.max(stage.clientHeight, 1);
 
     // alpha 打开：展台的暖色径向光晕由 CSS 画在画布底下，画布自己不需要刷底色。
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(startWidth, startHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -407,7 +407,8 @@ const initCabinet = () => {
 
           // 柔和脉冲光晕
           float pulse = 0.82 + 0.18 * sin(uTime * 1.8);
-          float glow = exp(-pow((r - 0.96) * 14.0, 2.0)) * 0.42 * pulse
+          float ringDist = (r - 0.96) * 14.0;
+          float glow = exp(-ringDist * ringDist) * 0.42 * pulse
                      + exp(-r * r * 5.2) * 0.14 * pulse;
 
           vec3 col = baseCol
@@ -465,13 +466,14 @@ const initCabinet = () => {
 
     // ---------- 贴图 ----------
     const textureCache = new Map<string, Texture>();
+    const textureLoader = new THREE.TextureLoader();
 
     const loadTexture = (url: string, isColor: boolean): Promise<Texture | null> => {
       if (!url) return Promise.resolve(null);
       const cached = textureCache.get(url);
       if (cached) return Promise.resolve(cached);
       return new Promise((resolve) => {
-        new THREE.TextureLoader().load(
+        textureLoader.load(
           url,
           (texture) => {
             // glTF 的 UV 原点在左上角，贴图不能再翻一次。
@@ -494,9 +496,11 @@ const initCabinet = () => {
     // ---------- 解析与实例 ----------
     const instances: Record<string, CabinetInstance> = {};
     const inflight: Record<string, Promise<CabinetInstance | null>> = {};
+    let activeInstances: CabinetInstance[] = [];
     let wireframes: LineSegments[] = [];
     let wireBuilt = false;
     let skeletonHelper: SkeletonHelper | null = null;
+    const gltfLoader = new GLTFLoader();
 
     interface ParsedGlb {
       scene: Group;
@@ -504,7 +508,7 @@ const initCabinet = () => {
     }
 
     const parseGlb = (buffer: ArrayBuffer) => new Promise<ParsedGlb>((resolve, reject) => {
-      new GLTFLoader().parse(
+      gltfLoader.parse(
         buffer,
         '',
         (gltf) => resolve({ scene: gltf.scene, animations: gltf.animations || [] }),
@@ -565,7 +569,7 @@ const initCabinet = () => {
           const skinned = mesh as unknown as {
             isSkinnedMesh?: boolean;
             computeBoundingBox?: () => void;
-            boundingBox?: InstanceType<Three['Box3']> | null;
+            boundingBox?: InstanceType<ThreeKit['Box3']> | null;
           };
           if (skinned.isSkinnedMesh && typeof skinned.computeBoundingBox === 'function') {
             skinned.computeBoundingBox();
@@ -608,8 +612,10 @@ const initCabinet = () => {
       let albedo: Texture | null = null;
       let normalMap: Texture | null = null;
       if (style) {
-        albedo = await loadTexture(style.albedo, true);
-        normalMap = await loadTexture(style.normal, false);
+        [albedo, normalMap] = await Promise.all([
+          loadTexture(style.albedo, true),
+          loadTexture(style.normal, false),
+        ]);
         if (albedo) localTextures.push(albedo);
         if (normalMap) localTextures.push(normalMap);
       }
@@ -738,13 +744,12 @@ varying vec3 vCabWorldPos;`,
               `{
   vec3 cabN = normalize(normal);
   vec3 cabV = normalize(geometryViewDir);
-  vec3 cabL = normalize(uCabKeyDir);
-  float cabNdotL = dot(cabN, cabL);
   float cabNdotV = clamp(dot(cabN, cabV), 0.0, 1.0);
-  float cabFresnel = pow(1.0 - cabNdotV, 3.0);
+  float cabInvV = 1.0 - cabNdotV;
 
   if (uCabMode < 0.5) {
     // 0: 赛博卡通（二次元模型走暖阴影赛璐珞 + 轮廓光；写实模型保留棚拍质感 + 轮廓光）
+    float cabNdotL = dot(cabN, uCabKeyDir);
     if (uCabIsAnime > 0.5 && uCabIsHalo < 0.5) {
       float celRamp = uCabIsFace > 0.5
         ? smoothstep(-0.46, 0.16, cabNdotL)
@@ -755,27 +760,29 @@ varying vec3 vCabWorldPos;`,
       vec3 litCol = diffuseColor.rgb * vec3(1.06, 1.04, 1.02);
       vec3 celBase = mix(shadowTint, litCol, celRamp);
 
-      vec3 cabH = normalize(cabL + cabV);
+      vec3 cabH = normalize(uCabKeyDir + cabV);
       float hairSpec = smoothstep(0.90, 0.96, max(dot(cabN, cabH), 0.0)) * (1.0 - uCabIsFace) * 0.22;
+      float cabFresnel = cabInvV * cabInvV * cabInvV;
       float rimWeight = uCabIsFace > 0.5 ? 0.18 : 0.52;
       vec3 rimGlow = uCabRimColor * cabFresnel * smoothstep(-0.25, 0.65, cabNdotL * 0.5 + 0.5) * rimWeight;
 
       outgoingLight = mix(outgoingLight, celBase + vec3(hairSpec) + rimGlow + totalEmissiveRadiance, 0.88);
     } else if (uCabIsHalo < 0.5) {
       float rimMask = smoothstep(-0.2, 0.7, cabNdotL * 0.5 + 0.5);
-      outgoingLight += uCabRimColor * pow(1.0 - cabNdotV, 3.2) * rimMask * 0.36;
+      outgoingLight += uCabRimColor * pow(cabInvV, 3.2) * rimMask * 0.36;
     }
   } else if (uCabMode < 1.5) {
     // 1: 写实棚拍（纯 PBR + 极轻轮廓分离）
     if (uCabIsHalo < 0.5) {
-      outgoingLight += uCabRimColor * pow(1.0 - cabNdotV, 4.0) * 0.16;
+      float cabInvV2 = cabInvV * cabInvV;
+      outgoingLight += uCabRimColor * (cabInvV2 * cabInvV2) * 0.16;
     }
   } else {
     // 2: 全息投影（扫描线 + 上升光波 + 强菲涅尔辉光）
     float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
     float scan = 0.82 + 0.18 * sin(vCabWorldPos.y * 120.0 - uCabTime * 5.5);
     float sweep = 1.0 - smoothstep(0.0, 0.08, abs(fract(vCabWorldPos.y * 0.42 - uCabTime * 0.25) - 0.5));
-    float holoEdge = pow(1.0 - cabNdotV, 1.85);
+    float holoEdge = pow(cabInvV, 1.85);
     vec3 holoTone = mix(vec3(0.18, 0.82, 1.0), uCabRimColor, 0.45);
     vec3 holoCol = holoTone * (0.28 + lum * 0.72 + holoEdge * 1.45 + sweep * 0.65) * scan;
     outgoingLight = mix(holoCol, holoCol + totalEmissiveRadiance * 0.6, uCabIsHalo);
@@ -914,6 +921,7 @@ varying vec3 vCabWorldPos;`,
 
     const layout = (plan: CabinetSlotPlan[]) => {
       const keep: Record<string, boolean> = {};
+      const nextActive: CabinetInstance[] = [];
       plan.forEach((item) => {
         const key = keyOfPlan(item);
         keep[key] = true;
@@ -922,7 +930,9 @@ varying vec3 vCabWorldPos;`,
         instance.holder.visible = true;
         instance.holder.position.set(item.offset, 0, 0);
         playFor(instance);
+        nextActive.push(instance);
       });
+      activeInstances = nextActive;
       Object.keys(instances).forEach((key) => {
         if (!keep[key]) instances[key].holder.visible = false;
       });
@@ -1026,16 +1036,21 @@ varying vec3 vCabWorldPos;`,
     // ---------- 材质与显示开关 ----------
     const applyMaterials = () => {
       const wantAtlas = optAtlas ? optAtlas.checked : true;
+      const targetColor = wantAtlas ? 0xffffff : 0xb7b7b7;
       Object.keys(instances).forEach((key) => {
         const instance = instances[key];
         instance.materials.forEach((standard) => {
           if (!standard.isMeshStandardMaterial) return;
-          standard.map = wantAtlas ? (standard.userData.styleMap as Texture | null) ?? null : null;
-          if (standard.userData.styleNormal !== undefined) {
-            standard.normalMap = wantAtlas ? (standard.userData.styleNormal as Texture | null) ?? null : null;
-          }
-          standard.color.set(wantAtlas ? 0xffffff : 0xb7b7b7);
-          standard.needsUpdate = true;
+          const nextMap = wantAtlas ? (standard.userData.styleMap as Texture | null) ?? null : null;
+          const nextNormal = standard.userData.styleNormal !== undefined
+            ? (wantAtlas ? (standard.userData.styleNormal as Texture | null) ?? null : null)
+            : standard.normalMap;
+          const mapChanged = standard.map !== nextMap || standard.normalMap !== nextNormal;
+          standard.map = nextMap;
+          if (standard.userData.styleNormal !== undefined) standard.normalMap = nextNormal;
+          standard.color.set(targetColor);
+          // 仅在贴图绑定状态真实改变时触发着色器重编译，避免每次切手办或点开关掉帧。
+          if (mapChanged) standard.needsUpdate = true;
         });
       });
     };
@@ -1415,13 +1430,13 @@ varying vec3 vCabWorldPos;`,
     shaderGroup?.addEventListener('click', onShader);
     viewGroup.addEventListener('click', onView);
     optTurn?.addEventListener('change', onTurn);
-    optPedestal?.addEventListener('change', syncDisplay);
-    optAtlas?.addEventListener('change', syncDisplay);
-    optBones?.addEventListener('change', syncDisplay);
-    optWire?.addEventListener('change', syncDisplay);
-    optProps?.addEventListener('change', syncDisplay);
+    optPedestal?.addEventListener('change', syncPedestal);
+    optAtlas?.addEventListener('change', applyMaterials);
+    optBones?.addEventListener('change', syncBones);
+    optWire?.addEventListener('change', syncWire);
+    optProps?.addEventListener('change', syncProps);
 
-    // ---------- 尺寸 ----------
+    // ---------- 尺寸（ResizeObserver 驱动，渲染帧内零 DOM 布局读取） ----------
     let lastWidth = startWidth;
     let lastHeight = startHeight;
     const syncSize = () => {
@@ -1435,6 +1450,9 @@ varying vec3 vCabWorldPos;`,
       renderer.setSize(width, height);
       applyView(viewName);
     };
+    const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(syncSize) : null;
+    resizeObserver?.observe(stage);
+    window.addEventListener('resize', syncSize, { passive: true });
 
     // ---------- 载入 ----------
     try {
@@ -1447,32 +1465,55 @@ varying vec3 vCabWorldPos;`,
       return;
     }
 
-    // ---------- 循环 ----------
+    // ---------- 循环（离屏或切标签时自动暂停 WebGL，零每帧堆分配） ----------
     const clock = new THREE.Clock();
-    renderer.setAnimationLoop(() => {
+    let stageVisible = true;
+    const tick = () => {
       if (disposed) return;
-      const delta = clock.getDelta();
+      const delta = Math.min(clock.getDelta(), 0.1);
       shaderUniforms.uCabTime.value += delta;
-      Object.keys(instances).forEach((key) => {
-        const instance = instances[key];
-        if (instance.holder.visible && autoRotate) instance.holder.rotation.y += delta * 0.42;
+      for (let i = 0; i < activeInstances.length; i += 1) {
+        const instance = activeInstances[i];
+        if (autoRotate) instance.holder.rotation.y += delta * 0.42;
         instance.mixer.update(delta);
-      });
-      syncSize();
+      }
       controls.update();
       // 更新视图空间主光方向，让自定义卡通/轮廓着色器与真实主光同步。
       viewNormalMatrix.getNormalMatrix(camera.matrixWorldInverse);
       shaderUniforms.uCabKeyDir.value.copy(keyWorldDir).applyMatrix3(viewNormalMatrix).normalize();
       // 贴脸补光永远从相机这一侧斜上方打过去，绕着手办转也不会把脸留在阴影里。
-      faceLight.position.copy(camera.position).add(new THREE.Vector3(0, 0.6, 0));
+      faceLight.position.set(camera.position.x, camera.position.y + 0.6, camera.position.z);
       faceLight.target.position.copy(controls.target);
       faceLight.target.updateMatrixWorld();
       renderer.render(scene, camera);
-    });
+    };
+
+    const syncLoop = () => {
+      if (disposed) return;
+      if (document.hidden || !stageVisible) {
+        renderer.setAnimationLoop(null);
+      } else {
+        clock.getDelta();
+        renderer.setAnimationLoop(tick);
+      }
+    };
+    const visibilityObserver = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(([entry]) => {
+        stageVisible = entry.isIntersecting;
+        syncLoop();
+      })
+      : null;
+    visibilityObserver?.observe(stage);
+    document.addEventListener('visibilitychange', syncLoop);
+    syncLoop();
 
     // ---------- 释放 ----------
     teardown = () => {
       renderer.setAnimationLoop(null);
+      resizeObserver?.disconnect();
+      visibilityObserver?.disconnect();
+      window.removeEventListener('resize', syncSize);
+      document.removeEventListener('visibilitychange', syncLoop);
       rail.removeEventListener('click', onRail);
       modeGroup?.removeEventListener('click', onMode);
       styleGroup.removeEventListener('click', onStyle);
@@ -1481,11 +1522,11 @@ varying vec3 vCabWorldPos;`,
       shaderGroup?.removeEventListener('click', onShader);
       viewGroup.removeEventListener('click', onView);
       optTurn?.removeEventListener('change', onTurn);
-      optPedestal?.removeEventListener('change', syncDisplay);
-      optAtlas?.removeEventListener('change', syncDisplay);
-      optBones?.removeEventListener('change', syncDisplay);
-      optWire?.removeEventListener('change', syncDisplay);
-      optProps?.removeEventListener('change', syncDisplay);
+      optPedestal?.removeEventListener('change', syncPedestal);
+      optAtlas?.removeEventListener('change', applyMaterials);
+      optBones?.removeEventListener('change', syncBones);
+      optWire?.removeEventListener('change', syncWire);
+      optProps?.removeEventListener('change', syncProps);
       controls.dispose();
       clearWireframes();
       disposeSkeleton();

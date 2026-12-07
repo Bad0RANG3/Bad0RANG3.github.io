@@ -12,7 +12,7 @@ function worker({ scope = '/', fetch: fetchNetwork = async () => response('netwo
   const listeners = new Map();
   const calls = [];
   const key = (request) => new URL(typeof request === 'string' ? request : request.url, origin).href;
-  const cacheName = `b0-static:${scope}:v10-runtime`;
+  const cacheName = `b0-static:${scope}:v11-runtime`;
   const caches = {
     async open(name) {
       if (!stores.has(name)) stores.set(name, new Map());
@@ -54,10 +54,10 @@ function worker({ scope = '/', fetch: fetchNetwork = async () => response('netwo
   };
 }
 
-test('cached bundles and fonts do not make another network request', async () => {
+test('cached bundles, fonts and GLB models do not make another network request', async () => {
   for (const scope of ['/', '/project-pages/']) {
     const instance = worker({ scope });
-    for (const asset of ['_astro/page.hash.js', 'fonts/body.woff2']) {
+    for (const asset of ['_astro/page.hash.js', 'fonts/body.woff2', 'models/blue-archive/seia.glb']) {
       const path = scope + asset;
       await instance.seed(path, 'cached');
       const event = instance.dispatch(path);

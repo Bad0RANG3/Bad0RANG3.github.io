@@ -25,8 +25,6 @@
   text-rendering: optimizeLegibility;
 }
 
-* { box-sizing: border-box; }
-
 html {
   min-width: 320px;
   scroll-behavior: smooth;
@@ -79,6 +77,7 @@ textarea:focus-visible,
   overflow: hidden;
   background: var(--fx-bg);
   pointer-events: none;
+  contain: strict;
 }
 
 /* A single very faint periwinkle wash at the top of the viewport. The
@@ -106,8 +105,6 @@ html[data-theme="paper-dark"] .site-atmosphere::before {
   opacity: 1;
   pointer-events: none;
 }
-
-html[data-theme="paper-dark"] #atmosphere-canvas { opacity: 1; }
 
 /* -----------------------------------------------------------------
    Page chrome
@@ -269,6 +266,7 @@ html { scrollbar-gutter: stable; }
   user-select: none;
   filter: drop-shadow(0 16px 22px rgb(21 25 66 / 0.18));
   transform-origin: bottom left;
+  will-change: transform;
   animation: mascot-idle 5.2s ease-in-out infinite;
 }
 
@@ -401,7 +399,12 @@ html { scrollbar-gutter: stable; }
   line-height: 1;
 }
 
-.thought-entry { padding-block: 1.5rem; border-bottom: 1px solid var(--fx-line); }
+.thought-entry {
+  padding-block: 1.5rem;
+  border-bottom: 1px solid var(--fx-line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 12rem;
+}
 .thought-entry:first-child { padding-top: 0; }
 .thought-entry:last-child { border-bottom: 0; }
 .archive-title { overflow-wrap: anywhere; }
@@ -504,6 +507,7 @@ button.chip-signal[aria-pressed="true"] {
   overflow: hidden;
   border-top: 1px solid var(--fx-line);
   background: transparent;
+  contain: layout style;
 }
 
 .drawer-label {
@@ -560,8 +564,6 @@ button.chip-signal[aria-pressed="true"] {
   background: rgba(var(--rgb-fx-accent), 0.09);
   color: var(--fx-text);
 }
-
-.drawer-label { color: var(--fx-faint); }
 
 .drawer-link {
   display: flex;
@@ -665,10 +667,6 @@ html:not([data-theme="paper-dark"]) #theme-toggle .theme-icon-moon { display: no
   /* The drawer carries the full index below this width, so the inline row
      would only compete with the fixed island for the same band. */
   .site-nav__links { display: none; }
-}
-
-@media (max-width: 720px) {
-  .site-frame { width: min(calc(100% - 2rem), 76rem); }
 }
 
 @media (max-width: 380px) {

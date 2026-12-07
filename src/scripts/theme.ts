@@ -29,30 +29,40 @@ const currentTheme = () => (document.documentElement.getAttribute('data-theme') 
 
 const paint = (doc: Document, theme: string) => {
   const root = doc.documentElement;
-  root.setAttribute('data-theme', theme);
-  root.style.colorScheme = theme === DARK ? 'dark' : 'light';
-  root.setAttribute('data-theme-ready', 'true');
+  const scheme = theme === DARK ? 'dark' : 'light';
+  const changed = root.getAttribute('data-theme') !== theme;
+  if (changed) root.setAttribute('data-theme', theme);
+  if (root.style.colorScheme !== scheme) root.style.colorScheme = scheme;
+  if (root.getAttribute('data-theme-ready') !== 'true') root.setAttribute('data-theme-ready', 'true');
   const meta = doc.getElementById('meta-theme-color') ?? doc.querySelector('meta[name="theme-color"]');
-  meta?.setAttribute('content', theme === DARK ? SITE.THEME_COLOR_DARK : SITE.THEME_COLOR);
+  const color = theme === DARK ? SITE.THEME_COLOR_DARK : SITE.THEME_COLOR;
+  if (meta && meta.getAttribute('content') !== color) meta.setAttribute('content', color);
+  return changed;
 };
 
 const updateToggleUI = (theme: string) => {
   const isDark = theme === DARK;
+  const label = isDark ? '切换亮色模式' : '切换深色模式';
+  const title = isDark ? '切换到亮色' : '切换到深色';
+  const pressed = isDark ? 'true' : 'false';
   document.querySelectorAll('#theme-toggle, [data-theme-toggle]').forEach((button) => {
-    button.setAttribute('aria-label', isDark ? '切换亮色模式' : '切换深色模式');
-    button.setAttribute('title', isDark ? '切换到亮色' : '切换到深色');
-    button.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    if (button.getAttribute('aria-pressed') === pressed && button.getAttribute('aria-label') === label) return;
+    button.setAttribute('aria-label', label);
+    button.setAttribute('title', title);
+    button.setAttribute('aria-pressed', pressed);
   });
 };
 
 const applyTheme = (theme: string, persist: boolean) => {
   const next = theme === DARK ? DARK : LIGHT;
-  paint(document, next);
+  const changed = paint(document, next);
   if (persist) {
     try { localStorage.setItem(SITE.THEME_STORAGE_KEY, next); } catch {}
   }
   updateToggleUI(next);
-  window.dispatchEvent(new CustomEvent('b0-theme-change', { detail: { theme: next } }));
+  if (changed || persist) {
+    window.dispatchEvent(new CustomEvent('b0-theme-change', { detail: { theme: next } }));
+  }
 };
 
 const syncTheme = () => applyTheme(storedTheme(), false);

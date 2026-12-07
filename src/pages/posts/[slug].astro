@@ -76,6 +76,7 @@ const seriesNext = seriesIndex >= 0 ? seriesPosts[seriesIndex + 1] : undefined;
   articleSection={post.data.category}
   keywords={post.data.tags}
   ogImageAlt={post.data.coverAlt}
+  preloadImage={post.data.cover ? { href: withBase(post.data.cover), srcset: coverSrcSet, sizes: '(max-width: 768px) 100vw, 48rem' } : undefined}
   breadcrumbs={[
     { name: '首页', path: '/' },
     { name: '文章', path: '/posts/' },
@@ -177,7 +178,7 @@ const seriesNext = seriesIndex >= 0 ? seriesPosts[seriesIndex + 1] : undefined;
             <ol class="article-toc__list" data-toc-source>
               {headings.map((heading) => (
                 <li class:list={[heading.depth === 3 && 'is-sub']}>
-                  <a href={`#${heading.slug}`} data-toc-link={heading.slug}>{heading.text}</a>
+                  <a href={`#${heading.slug}`} data-toc-link>{heading.text}</a>
                 </li>
               ))}
             </ol>
@@ -198,7 +199,7 @@ const seriesNext = seriesIndex >= 0 ? seriesPosts[seriesIndex + 1] : undefined;
             <ol>
               {headings.map((heading) => (
                 <li class:list={[heading.depth === 3 && 'is-sub']}>
-                  <a href={`#${heading.slug}`} data-toc-link={heading.slug} data-mobile-toc-link>{heading.text}</a>
+                  <a href={`#${heading.slug}`} data-toc-link data-mobile-toc-link>{heading.text}</a>
                 </li>
               ))}
             </ol>
