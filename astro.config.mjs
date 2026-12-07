@@ -59,7 +59,11 @@ export default defineConfig({
       transformers: [shikiCodeTabMeta(), shikiSlimCode()],
     },
   },
-  integrations: [sitemap()],
+  integrations: [
+    sitemap({
+      filter: (page) => !/\/future\/?$/.test(page),
+    }),
+  ],
   // Start prefetching on an actual press, avoiding speculative hover traffic
   // that competes with the current article on a constrained connection.
   prefetch: { defaultStrategy: 'tap' },
