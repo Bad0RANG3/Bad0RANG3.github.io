@@ -11,11 +11,11 @@ export const ROUTES = {
   POSTS: '/posts',
   PROJECTS: '/projects',
   THOUGHTS: '/thoughts',
-  CABINET: '/cabinet',
   TOOLS: '/tools',
   ARCHIVE: '/archive',
   ABOUT: '/about',
   TAGS: '/tags',
+  CATEGORIES: '/categories',
   SERIES: '/series',
   EXPLORE: '/explore',
   PRIVACY: '/privacy',
@@ -23,6 +23,7 @@ export const ROUTES = {
   RSS: '/rss.xml',
   ATOM: '/atom.xml',
   JSON_FEED: '/feed.json',
+  THOUGHTS_RSS: '/thoughts/rss.xml',
   MANIFEST: '/manifest.webmanifest',
   SERVICE_WORKER: '/sw.js',
 } as const;
@@ -33,6 +34,9 @@ export const postPath = (slug: string) =>
 
 export const tagPath = (tag: string) =>
   `${ROUTES.TAGS}/${encodeURIComponent(tag)}/`;
+
+export const categoryPath = (category: string) =>
+  `${ROUTES.CATEGORIES}/${encodeURIComponent(category)}/`;
 
 export const seriesPath = (series: string) =>
   `${ROUTES.SERIES}/${encodeURIComponent(series)}/`;

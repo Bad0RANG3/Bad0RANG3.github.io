@@ -32,11 +32,10 @@
 
    Geometry
    --------
-   Collapsed 250x48 (>900px), 185x46 (641-900px), 185x44 (<=640px).
-   Expanded `min(34rem, 100vw - 24px)` x `min(17.875rem, ...0.526)`,
-   and `100vw - 20px` wide with a 0.526 aspect ratio on phones, so the
-   panel stays inside the viewport from 320px up and `cqw` sizing of
-   the panel contents keeps working off `container-type: inline-size`.
+   Collapsed 196×40 (capped below 900px via `min(196px, calc(100vw - 104px))`).
+   Expanded `min(23.25rem, calc(100vw - 24px))` × `min(11rem, calc((100vw - 24px) * 0.473))`,
+   scaling inner proportions via `--cqw` (`3.72px` desktop, `calc((100vw - 24px) / 100)`
+   below `396px`) without relying on `container-type`.
    ================================================================= */
 
 /* -----------------------------------------------------------------
@@ -398,7 +397,7 @@
   display: grid;
   min-width: 0;
   gap: calc(0.4 * var(--cqw));
-  font-family: Inter, "SF Pro Display", "Noto Sans SC", system-ui, sans-serif;
+  font-family: var(--island-font-sans);
 }
 
 .music-island .island-player-copy span {
@@ -482,7 +481,7 @@
   margin: 0;
   appearance: none;
   border-radius: 999px;
-  background: linear-gradient(90deg, #dedee2 0 var(--player-progress, 0%), #242427 var(--player-progress, 0%) 100%);
+  background: linear-gradient(90deg, var(--island-track-fill) 0 var(--player-progress, 0%), var(--island-track-bg) var(--player-progress, 0%) 100%);
   accent-color: var(--island-wave-top);
   cursor: pointer;
 }
@@ -498,7 +497,7 @@
   appearance: none;
   border: 0;
   border-radius: 999px;
-  background: #fff;
+  background: var(--island-text-strong);
 }
 
 .music-island .island-player-timeline > div {
@@ -513,7 +512,7 @@
 
 .music-island .island-player-timeline > div span {
   color: var(--island-text-faint);
-  font-family: Inter, "SF Pro Display", "Noto Sans SC", system-ui, sans-serif;
+  font-family: var(--island-font-sans);
   font-size: calc(3 * var(--cqw));
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -531,7 +530,7 @@
   /* Action buttons are calc(12.8 * var(--cqw)) tall; the row must match so the controls
      clear the island's rounded bottom edge instead of being clipped. */
   height: calc(11.4 * var(--cqw));
-  margin: calc(1.6 * var(--cqw)) -calc(2.6 * var(--cqw)) 0;
+  margin: calc(1.6 * var(--cqw)) calc(-2.6 * var(--cqw)) 0;
 }
 
 .music-island .island-player-favorite,
@@ -604,7 +603,7 @@
 .music-island .island-player-skip:focus-visible,
 .music-island .island-volume-button:hover,
 .music-island .island-volume-button:focus-visible {
-  background: rgb(255 255 255 / 0.13);
+  background: var(--island-glass-13);
   color: var(--island-text-strong);
   outline: 0;
 }
@@ -620,7 +619,7 @@
 /* The button's resting colour is declared once, with the other action
    controls above; only the open state overrides it here. */
 .music-island[data-volume-open="true"] .island-volume-button {
-  background: rgb(255 255 255 / 0.11);
+  background: var(--island-glass-11);
   color: var(--island-text-strong);
 }
 
@@ -663,7 +662,7 @@
   border: 1px solid var(--island-border);
   border-radius: 999px;
   background: var(--island-menu-bg);
-  box-shadow: 0 14px 34px rgb(0 0 0 / 0.44);
+  box-shadow: var(--island-shadow-menu);
   opacity: 0;
   pointer-events: none;
   transform: translateY(5px) scale(0.96);
@@ -689,7 +688,7 @@
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.08);
+  background: var(--island-glass-08);
   color: var(--island-text-dim);
   cursor: pointer;
 }
@@ -708,7 +707,7 @@
   margin: 0;
   appearance: none;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--island-wave) 0 var(--volume-progress, 72%), rgb(255 255 255 / 0.16) var(--volume-progress, 72%) 100%);
+  background: linear-gradient(90deg, var(--island-wave) 0 var(--volume-progress, 72%), var(--island-glass-16) var(--volume-progress, 72%) 100%);
   cursor: pointer;
 }
 
@@ -718,13 +717,13 @@
   appearance: none;
   border: 0;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+  background: var(--island-text-strong);
+  box-shadow: var(--island-shadow-thumb);
 }
 
 .music-island .island-volume-menu output {
   color: var(--island-text-faint);
-  font-family: 'JetBrains Mono', 'Noto Sans SC', ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.55rem;
   text-align: right;
 }
@@ -807,16 +806,10 @@
 }
 
 @media (max-width: 640px) {
-  .music-island[data-open="true"] {
-    width: calc(100vw - 20px);
-    height: calc((100vw - 20px) * 0.473);
-    --island-radius: calc((100vw - 20px) * 0.118);
-  }
-
-  /* No type-scale compensation here any more: the island is 372px on desktop
-     and ~370px on a phone, so the same `cqw` values now produce the same
-     absolute sizes. Only the volume popover keeps a fixed pixel width, because
-     it hangs outside the pill and must not scale with it. */
+  /* No type-scale compensation here any more: the island is capped at 372px
+     (matching desktop and `--cqw: 3.72px`), and scales down below 396px with
+     `calc(100vw - 24px)`. Only the volume popover keeps a fixed pixel width,
+     because it hangs outside the pill and must not scale with it. */
   .music-island .island-volume-menu {
     width: 168px;
   }

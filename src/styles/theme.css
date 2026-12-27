@@ -158,12 +158,19 @@ html[data-theme="paper-dark"] {
     'Noto Sans SC', 'Source Han Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', monospace;
 
   --shadow-punch: 0 26px 60px -42px rgba(var(--rgb-primary), 0.55);
+  --shadow-drawer: 24px 0 70px -40px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  --shadow-portrait: rgba(21, 25, 66, 0.18);
+  --modal-backdrop: rgba(0, 0, 0, 0.42);
+  --overlay-backdrop: rgba(6, 8, 20, 0.56);
+  --overlay-backdrop-deep: rgba(6, 8, 20, 0.8);
 
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --spring: cubic-bezier(0.34, 1.45, 0.5, 1);
 
   --code-block-bg: #0f1322;
   --code-block-text: #e6e9f7;
+  --code-copied: #7ee787;
   --rgb-code-block-text: 230, 233, 247;
   --code-mix-3: #171a29;
   --code-mix-10: #252837;
@@ -176,8 +183,15 @@ html[data-theme="paper-dark"] {
   --island-bg-open: #000;
   --island-border: transparent;
   --island-menu-bg: rgba(22, 22, 24, 0.98);
+  --island-font-sans: Inter, "SF Pro Display", "Noto Sans SC", system-ui, sans-serif;
+  --island-glass-08: rgba(255, 255, 255, 0.08);
+  --island-glass-11: rgba(255, 255, 255, 0.11);
+  --island-glass-13: rgba(255, 255, 255, 0.13);
+  --island-glass-16: rgba(255, 255, 255, 0.16);
   --island-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
   --island-shadow-open: 0 22px 64px rgba(0, 0, 0, 0.5);
+  --island-shadow-menu: 0 14px 34px rgba(0, 0, 0, 0.44);
+  --island-shadow-thumb: 0 2px 6px rgba(0, 0, 0, 0.4);
   --island-text: #f4f6ff;
   --island-text-strong: #fff;
   --island-text-dim: rgba(232, 236, 255, 0.58);
@@ -186,6 +200,8 @@ html[data-theme="paper-dark"] {
   --island-wave-top: rgba(255, 255, 255, 0.95);
   --island-focus: #c1c8f7;
   --island-wave-mix-75: rgba(252, 253, 255, 0.94);
+  --island-track-bg: #242427;
+  --island-track-fill: #dedee2;
   --rgb-island-wave: 255, 255, 255;
   --rgb-island-text: 244, 246, 255;
   --rgb-island-focus: 193, 200, 247;

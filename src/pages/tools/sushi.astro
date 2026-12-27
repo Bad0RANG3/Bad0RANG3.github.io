@@ -1,8 +1,10 @@
 ---
+import { ROUTES } from '../../config/routes';
 import { withBase } from '../../lib/urls';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageHeader from '../../components/ui/PageHeader.astro';
 import { formatMoney, regions, unlistedRegions } from '../../config/sushiro';
+import '../../styles/tools/shared.css';
 import '../../styles/tools/sushi.css';
 
 const [firstRegion] = regions;
@@ -12,14 +14,14 @@ const [firstRegion] = regions;
   title="寿司郎计算器"
   description="按碟子颜色数碟就出账单：寿司郎日本 / 香港 / 台湾 / 韩国 / 中国大陆五地价目，自动计算服务费、消费税与人均分摊。"
 >
-  <div class="site-frame py-6 sm:py-10">
+  <div class="site-frame page-shell">
     <PageHeader label="Sushiro" title="寿司郎计算器" />
 
     <div class="sushi-shell" id="sushi-root">
-      <section class="sushi-intro hard-card reveal rounded-[1.75rem] p-6 sm:p-8">
-        <p class="sushi-eyebrow">按碟计价</p>
-        <h2 class="sushi-title">数完碟子，账单就出来了</h2>
-        <p class="sushi-copy">
+      <section class="tool-intro hard-card reveal p-6 sm:p-8">
+        <p class="tool-eyebrow">按碟计价</p>
+        <h2 class="tool-title">数完碟子，账单就出来了</h2>
+        <p class="tool-copy sushi-copy">
           选地区，按碟色点数量，自动算出服务费、税与人均。全部在本地计算。
         </p>
       </section>
@@ -27,8 +29,8 @@ const [firstRegion] = regions;
       <section class="hard-card sushi-card reveal" style="--reveal-delay:40ms">
         <div class="sushi-section-head">
           <div>
-            <p class="sushi-eyebrow">第 1 步</p>
-            <h2 class="sushi-section-title">选择地区</h2>
+            <p class="tool-eyebrow">第 1 步</p>
+            <h2 class="tool-section-title">选择地区</h2>
           </div>
           <span class="sushi-region-name" id="sushi-region-name">
             {firstRegion.flag} {firstRegion.nativeName} · {firstRegion.currency.code}
@@ -57,8 +59,8 @@ const [firstRegion] = regions;
             <section class="hard-card sushi-card reveal" style="--reveal-delay:80ms">
               <div class="sushi-section-head">
                 <div>
-                  <p class="sushi-eyebrow">第 2 步 · 数碟</p>
-                  <h2 class="sushi-section-title">{region.name}价目</h2>
+                  <p class="tool-eyebrow">第 2 步 · 数碟</p>
+                  <h2 class="tool-section-title">{region.name}价目</h2>
                   <p>{region.tierNote}</p>
                 </div>
               </div>
@@ -118,8 +120,8 @@ const [firstRegion] = regions;
             <section class="hard-card sushi-card reveal" style="--reveal-delay:120ms">
               <div class="sushi-section-head">
                 <div>
-                  <p class="sushi-eyebrow">第 3 步 · 加项</p>
-                  <h2 class="sushi-section-title">副餐与额外费用</h2>
+                  <p class="tool-eyebrow">第 3 步 · 加项</p>
+                  <h2 class="tool-section-title">副餐与额外费用</h2>
                   <p>{region.extraNote}</p>
                 </div>
               </div>
@@ -172,7 +174,7 @@ const [firstRegion] = regions;
           </div>
 
           <aside class="sushi-bill hard-card sushi-card reveal" style="--reveal-delay:100ms">
-            <div class="sushi-people" id="sushi-people-row">
+            <div class="sushi-people" data-people-row>
               <span>
                 <span class="sushi-people-label">用餐人数</span>
                 <span class="sushi-people-hint">用于人均与按人计费的项目</span>
@@ -180,7 +182,7 @@ const [firstRegion] = regions;
               <span class="sushi-stepper">
                 <button type="button" data-step-people="-1" aria-label="减少人数">−</button>
                 <input
-                  id="sushi-people"
+                  data-people-input
                   type="number"
                   min="1"
                   max="99"
@@ -221,7 +223,7 @@ const [firstRegion] = regions;
 
             <div class="sushi-lines">
               <div class="sushi-line">
-                <span>碟子小计 <em data-bill-plate-count>{formatMoney(region, 0)}</em></span>
+                <span>碟子小计 <em data-bill-plate-count>0 碟</em></span>
                 <span data-bill-plates>{formatMoney(region, 0)}</span>
               </div>
               <div class="sushi-line" data-bill-extras-row hidden>
@@ -261,11 +263,11 @@ const [firstRegion] = regions;
             </div>
 
             <div class="sushi-actions">
-              <button class="sushi-button" type="button" id="sushi-copy">复制账单文本</button>
-              <button class="sushi-button sushi-button-ghost" type="button" id="sushi-reset">清空当前地区</button>
+              <button class="sushi-button" type="button" data-copy>复制账单文本</button>
+              <button class="sushi-button sushi-button-ghost" type="button" data-reset>清空当前地区</button>
             </div>
 
-            <p class="sushi-status" id="sushi-status" role="status" aria-live="polite"></p>
+            <p class="sushi-status" data-status role="status" aria-live="polite"></p>
             <p class="sushi-tax-note">{region.tax.note}</p>
           </aside>
         </div>
@@ -279,7 +281,7 @@ const [firstRegion] = regions;
         </p>
       </section>
 
-      <a class="sushi-back-link" href={withBase('/tools/')}>← 返回工具箱</a>
+      <a class="tool-back-link" href={withBase(ROUTES.TOOLS)}>← 返回工具箱</a>
     </div>
   </div>
 </BaseLayout>

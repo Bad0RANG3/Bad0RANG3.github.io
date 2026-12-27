@@ -1,5 +1,24 @@
-// @ts-nocheck
-export {};
+import { SITE } from '../config/site';
+import { formatSeconds } from '../lib/format';
+import { hasFinePointer } from '../lib/media';
+import { readStorage, writeStorage } from '../lib/storage';
+import type { AlwaveCanvasRenderer, SpectrumAnalyzer } from './alwave';
+
+type AlwaveModule = typeof import('./alwave');
+
+interface LyricCue {
+  time: number;
+  text: string;
+}
+
+interface VisualizerView {
+  canvas: HTMLCanvasElement;
+  kind: string;
+  renderer: AlwaveCanvasRenderer | null;
+  fittedWidth: number;
+  fittedHeight: number;
+}
+
 // Extracted from SiteHeader.astro. Bundled and cached by Astro/Vite.
 //
 // `alwave.ts` is the vendored spectrum engine (MIT, kmgcc/apple-like-waves); the
@@ -32,32 +51,31 @@ export {};
     const volumeMute = document.getElementById('island-volume-mute');
     const volumeSlider = document.getElementById('island-volume-slider');
     const volumeValue = document.getElementById('island-volume-value');
-    const audioFallback = island.dataset.audioFallback || '';
     let closeTimer = 0;
     // Set while we programmatically move focus back to the pill, so the
     // island's own `focusin` handler does not immediately re-open it.
     let restoringFocus = false;
     let isResolving = false;
     let loadUiTimer = 0;
-    let lyricsTask = null;
-    let fallbackTried = false;
-    let lyricTimeline = [];
+    let lyricsTask: Promise<void> | null = null;
+    let lyricTimeline: LyricCue[] = [];
     let lastLyricText = '';
     let lastTotalDuration = -1;
+    let lastProgressLabel = '';
     let lastElapsedSec = -1;
     let lastRemainingSec = -1;
-    let audioContext = null;
-    let analyser = null;
-    let audioSourceNode = null;
-    let outputGain = null;
+    let audioContext: AudioContext | null = null;
+    let analyser: AnalyserNode | null = null;
+    let audioSourceNode: MediaElementAudioSourceNode | null = null;
+    let outputGain: GainNode | null = null;
     // The capsules come from raw PCM, not from the browser's own spectrum: the
     // vendored pipeline owns the window, the Hann FFT and the band layout.
-    let visualizerSamples = null;
-    let visualizerAnalyzer = null;
-    let visualizerEngine = null;
-    let visualizerTask = null;
+    let visualizerSamples: Float32Array<ArrayBuffer> | null = null;
+    let visualizerAnalyzer: SpectrumAnalyzer | null = null;
+    let visualizerEngine: AlwaveModule | null = null;
+    let visualizerTask: Promise<void> | null = null;
     let visualizerFrame = 0;
-    let visualizerLastTime = null;
+    let visualizerLastTime: number | null = null;
     // Output loudness is owned by us, not by the media element. See
     // `applyOutputLevel` for why that matters to the visualiser.
     let userVolume = 0.72;
@@ -66,13 +84,13 @@ export {};
     // draw the same six bands at two scales, so expanding never changes the
     // rhythm — and both canvases only ever report what the samples contain.
     const VISUALIZER_BANDS = 6;
-    const visualizerSilence = new Array(VISUALIZER_BANDS).fill(0);
+    const visualizerSilence: number[] = new Array(VISUALIZER_BANDS).fill(0);
     // The last frame handed to the renderers, kept so a refit (the island
     // morphing, a DPR change) can repaint at the new geometry without either
     // blanking the row or asking the engine for another tick.
-    let visualizerTargets = visualizerSilence;
-    const visualizerViews = [...document.querySelectorAll('[data-audio-visualizer]')]
-      .filter((element) => element instanceof HTMLCanvasElement)
+    let visualizerTargets: number[] = visualizerSilence;
+    const visualizerViews: VisualizerView[] = [...document.querySelectorAll('[data-audio-visualizer]')]
+      .filter((element): element is HTMLCanvasElement => element instanceof HTMLCanvasElement)
       .map((canvas) => ({
         canvas,
         kind: canvas.dataset.audioVisualizer || '',
@@ -80,24 +98,25 @@ export {};
         fittedWidth: 0,
         fittedHeight: 0,
       }));
-    let visualizerObserver = null;
+    let visualizerObserver: ResizeObserver | null = null;
 
-    const setVolumeMenuOpen = (open) => {
+    const setVolumeMenuOpen = (open: boolean) => {
       island.dataset.volumeOpen = open ? 'true' : 'false';
       if (volumeButton instanceof HTMLButtonElement) volumeButton.setAttribute('aria-expanded', open ? 'true' : 'false');
     };
 
-    const setOpen = (open) => {
+    const expandedVisualizerView = visualizerViews.find((view) => view.kind === 'expanded');
+
+    const setOpen = (open: boolean) => {
       window.clearTimeout(closeTimer);
       island.dataset.open = open ? 'true' : 'false';
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (!open) setVolumeMenuOpen(false);
       else {
         void loadLyrics().then(updateLyric);
-        const expanded = visualizerViews.find((view) => view.kind === 'expanded');
-        if (expanded?.renderer) {
-          fitVisualizerView(expanded);
-          expanded.renderer.render(visualizerTargets, 0, isVisualizerPlaying());
+        if (expandedVisualizerView?.renderer) {
+          fitVisualizerView(expandedVisualizerView);
+          expandedVisualizerView.renderer.render(visualizerTargets, 0, isVisualizerPlaying());
         }
       }
     };
@@ -130,7 +149,7 @@ export {};
     // as a dot exactly its own width tall — so the width is what the layout
     // budget is really about. The pitch splits the box; the capsule takes most
     // of it and the rest becomes the gap.
-    const fitVisualizerView = (view) => {
+    const fitVisualizerView = (view: VisualizerView) => {
       const renderer = view.renderer;
       if (!renderer) return;
       const width = view.canvas.clientWidth;
@@ -154,7 +173,7 @@ export {};
         try {
           view.renderer = new AlwaveCanvasRenderer(view.canvas, {
             bandCount: VISUALIZER_BANDS,
-            color: '#ffffff',
+            color: getComputedStyle(island).getPropertyValue('--island-text-strong').trim() || '#fff',
             capsuleWidth: 2,
             capsuleSpacing: 1.4,
             maxHeightRatio: 0.92,
@@ -185,7 +204,7 @@ export {};
             if (view.renderer) view.renderer.render(visualizerTargets, 0, isVisualizerPlaying());
           });
         });
-        visualizerViews.forEach((view) => visualizerObserver.observe(view.canvas));
+        visualizerViews.forEach((view) => visualizerObserver?.observe(view.canvas));
       }
     };
 
@@ -305,7 +324,7 @@ export {};
       }
     };
 
-    const renderAudioVisualizer = (now) => {
+    const renderAudioVisualizer = (now: number) => {
       visualizerFrame = 0;
       // While the optional engine downloads, audio can already be playing.
       // Its completion starts the visualiser; do not spin a silent frame loop.
@@ -363,11 +382,12 @@ export {};
 
     const loadAudioVisualizer = () => {
       if (!audioContext || !analyser) return;
+      const sampleRate = audioContext.sampleRate;
       visualizerTask ??= import('./alwave').then((engine) => {
         visualizerEngine = engine;
         visualizerAnalyzer = new engine.SpectrumAnalyzer({
           bandCount: VISUALIZER_BANDS,
-          sampleRate: audioContext.sampleRate,
+          sampleRate,
           tuningProfile: engine.DEFAULT_TUNING_PROFILE,
         });
         prepareCanvasVisualizer();
@@ -385,7 +405,7 @@ export {};
 
     const prepareAudioGraph = async () => {
       if (!analyser) {
-        const AudioContextConstructor = window.AudioContext || window['webkitAudioContext'];
+        const AudioContextConstructor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (!AudioContextConstructor) return;
         try {
           audioContext = new AudioContextConstructor();
@@ -418,19 +438,10 @@ export {};
       if (audioContext?.state === 'suspended') await audioContext.resume();
     };
 
-    const formatTime = (value) => {
-      const seconds = Math.max(0, Math.floor(Number(value) || 0));
-      return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-    };
-    const formatDuration = (value) => {
-      const seconds = Math.max(0, Math.round(Number(value) || 0));
-      return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-    };
+    const formatTime = (value: number) => formatSeconds(value, 'floor');
+    const formatDuration = (value: number) => formatSeconds(value, 'round');
 
-    // The island's own lyric line is the only place lyrics are shown: the
-    // homepage card used to mirror them through `[data-live-lyric]` and a
-    // `b0-player-lyric` event, both of which were removed with that copy.
-    const publishLyric = (text) => {
+    const publishLyric = (text: string) => {
       if (!text || text === lastLyricText) return;
       lastLyricText = text;
       if (lyric) lyric.textContent = text;
@@ -456,14 +467,18 @@ export {};
     const updateProgress = () => {
       const total = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : songDuration;
       const current = Math.min(total, audio.currentTime || 0);
-      const progress = total > 0 ? `${(current / total) * 100}%` : '0%';
+      const pct = total > 0 ? Math.round((current / total) * 1000) / 10 : 0;
+      const progress = `${pct}%`;
       if (scrubber instanceof HTMLInputElement) {
         if (total !== lastTotalDuration) {
           lastTotalDuration = total;
           scrubber.max = String(total);
         }
         scrubber.value = String(current);
-        scrubber.style.setProperty('--player-progress', progress);
+        if (progress !== lastProgressLabel) {
+          lastProgressLabel = progress;
+          scrubber.style.setProperty('--player-progress', progress);
+        }
       }
       const elapsedSec = Math.max(0, Math.floor(current));
       if (elapsed && elapsedSec !== lastElapsedSec) {
@@ -480,12 +495,12 @@ export {};
 
     // Only the analyser loop can mark the waveform live. Loading and buffering
     // must not claim playback before the media's `playing` event.
-    const setVisualizerMode = (mode) => {
+    const setVisualizerMode = (mode: string) => {
       if (island.dataset.visualizer === mode) return;
       island.dataset.visualizer = mode;
     };
 
-    const setPlayerState = (state, message) => {
+    const setPlayerState = (state: string, message: string) => {
       island.dataset.playerState = state;
       if (status) status.textContent = message;
       const playing = state === 'playing';
@@ -531,21 +546,12 @@ export {};
       if (volumeButton instanceof HTMLButtonElement) volumeButton.setAttribute('aria-label', `调整音量，当前 ${percent}%`);
     };
 
-    try {
-      // `localStorage.getItem` returns null when unset, and `Number(null)` is 0 —
-      // which is finite and inside [0, 1], so the old guard let it through and
-      // EVERY first-time visitor started at volume 0: the track "played", the
-      // element volume was 0, the AnalyserNode only ever saw digital silence, and
-      // the visualiser stayed flat forever. Reject null/'' explicitly before
-      // coercing.
-      const rawVolume = localStorage.getItem('b0-player-volume');
-      const storedVolume = rawVolume === null || rawVolume.trim() === '' ? Number.NaN : Number(rawVolume);
-      userVolume = Number.isFinite(storedVolume) && storedVolume >= 0 && storedVolume <= 1 ? storedVolume : 0.72;
-      userMuted = localStorage.getItem('b0-player-muted') === 'true';
-    } catch (_) {
-      userVolume = 0.72;
-      userMuted = false;
-    }
+    // `readStorage` returns null when unset, and `Number(null)` is 0 — reject
+    // null/'' explicitly so first-time visitors start at default volume 0.72.
+    const rawVolume = readStorage(SITE.PLAYER_VOLUME_STORAGE_KEY);
+    const storedVolume = rawVolume === null || rawVolume.trim() === '' ? Number.NaN : Number(rawVolume);
+    userVolume = Number.isFinite(storedVolume) && storedVolume >= 0 && storedVolume <= 1 ? storedVolume : 0.72;
+    userMuted = readStorage(SITE.PLAYER_MUTED_STORAGE_KEY) === 'true';
     applyOutputLevel();
 
     const loadLyrics = () => {
@@ -571,7 +577,7 @@ export {};
 
     // Native streaming starts as soon as enough audio has arrived. Do not fetch
     // a second copy or turn the entire song into a Blob before pressing play.
-    const setLoadingState = (state) => {
+    const setLoadingState = (state: string) => {
       window.clearTimeout(loadUiTimer);
       island.setAttribute('aria-busy', String(state !== 'idle'));
       if (state === 'idle') {
@@ -587,7 +593,7 @@ export {};
       }, 180);
     };
 
-    const loadLocalMedia = (url) => {
+    const loadLocalMedia = (url: string) => {
       audio.src = url;
       audio.dataset.sourceReady = 'true';
       audio.load();
@@ -609,7 +615,7 @@ export {};
       audio.crossOrigin = 'anonymous';
       audio.src = source;
       audio.dataset.sourceReady = 'true';
-      audio.referrerPolicy = 'no-referrer';
+      audio.setAttribute('referrerpolicy', 'no-referrer');
       audio.load();
       return source;
     };
@@ -625,7 +631,7 @@ export {};
         if (scrubber instanceof HTMLInputElement) scrubber.disabled = false;
         await audio.play();
       } catch (error) {
-        if (error?.name === 'AbortError') return;
+        if (error instanceof Error && error.name === 'AbortError') return;
         setLoadingState('idle');
         audio.dataset.sourceReady = 'false';
         setOpen(true);
@@ -635,7 +641,7 @@ export {};
       }
     };
 
-    const togglePlayback = (event) => {
+    const togglePlayback = (event: Event) => {
       event.preventDefault();
       event.stopPropagation();
       if (audio.paused) void play();
@@ -670,7 +676,7 @@ export {};
       event.stopPropagation();
       userMuted = !userMuted;
       applyOutputLevel();
-      try { localStorage.setItem('b0-player-muted', String(userMuted)); } catch (_) {}
+      writeStorage(SITE.PLAYER_MUTED_STORAGE_KEY, String(userMuted));
       syncVolumeUI();
     });
     volumeSlider?.addEventListener('input', () => {
@@ -678,10 +684,8 @@ export {};
       userVolume = Math.min(1, Math.max(0, Number(volumeSlider.value)));
       userMuted = false;
       applyOutputLevel();
-      try {
-        localStorage.setItem('b0-player-volume', String(userVolume));
-        localStorage.setItem('b0-player-muted', 'false');
-      } catch (_) {}
+      writeStorage(SITE.PLAYER_VOLUME_STORAGE_KEY, String(userVolume));
+      writeStorage(SITE.PLAYER_MUTED_STORAGE_KEY, 'false');
       syncVolumeUI();
     });
     scrubber?.addEventListener('input', () => {
@@ -689,9 +693,9 @@ export {};
       audio.currentTime = Number(scrubber.value);
       updateProgress();
     });
-    if (matchMedia('(hover:hover) and (pointer:fine)').matches) {
+    if (hasFinePointer()) {
       const openFromPointer = () => setOpen(true);
-      const closeFromPointer = (event) => {
+      const closeFromPointer = (event: PointerEvent) => {
         const nextTarget = event.relatedTarget;
         if (nextTarget instanceof Node && island.contains(nextTarget)) return;
         closeTimer = window.setTimeout(() => setOpen(false), 420);
@@ -776,21 +780,6 @@ export {};
     audio.addEventListener('error', () => {
       stopAudioVisualizer();
       setLoadingState('idle');
-      // Only decoder failures get an alternative. Network failures must never
-      // silently start the much larger lossless copy on a struggling link.
-      // MEDIA_ERR_SRC_NOT_SUPPORTED (4) can also mean a failed HTTP request,
-      // so only a confirmed decoding failure (3) may choose another format.
-      if (!fallbackTried && audioFallback && audio.error?.code === 3) {
-        fallbackTried = true;
-        setPlayerState('loading', '正在切换音源');
-        setLoadingState('indeterminate');
-        loadLocalMedia(audioFallback);
-        void audio.play().catch(() => {
-          setLoadingState('idle');
-          setPlayerState('unavailable', '音频加载失败');
-        });
-        return;
-      }
       audio.dataset.sourceReady = 'false';
       setPlayerState('unavailable', '音频加载失败');
     });

@@ -1,0 +1,60 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHeader from '../ui/PageHeader.astro';
+import EmptyState from '../ui/EmptyState.astro';
+import ContentCard from '../ui/ContentCard.astro';
+
+export interface TaxonomyCardItem {
+  href: string;
+  title: string;
+  description: string;
+  meta: string;
+  tone?: 'default' | 'teal' | 'coral' | 'citrus';
+}
+
+interface Props {
+  pageTitle: string;
+  pageDescription: string;
+  label: string;
+  heading: string;
+  emptyMessage: string;
+  items: TaxonomyCardItem[];
+  gridClass?: string;
+  staggerStep?: number;
+}
+
+const {
+  pageTitle,
+  pageDescription,
+  label,
+  heading,
+  emptyMessage,
+  items,
+  gridClass = 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3',
+  staggerStep = 50,
+} = Astro.props;
+---
+
+<BaseLayout title={pageTitle} description={pageDescription}>
+  <div class="site-frame page-shell">
+    <PageHeader label={label} title={heading} description={pageDescription} />
+    {items.length === 0 ? (
+      <EmptyState message={emptyMessage} />
+    ) : (
+      <div class={gridClass}>
+        {items.map((item, index) => (
+          <div style={`--reveal-delay:${index * staggerStep}ms`}>
+            <ContentCard
+              href={item.href}
+              title={item.title}
+              description={item.description}
+              meta={item.meta}
+              tone={item.tone}
+              headingTag="h2"
+            />
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+</BaseLayout>

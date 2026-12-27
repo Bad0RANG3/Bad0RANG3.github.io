@@ -11,10 +11,10 @@ const sourceDir = fromRoot('src');
 // single file above 100 MiB, so both caps are anchored to that ceiling rather
 // than to taste.
 const MAX_DIST_BYTES = 110 * 1024 * 1024;
-// The player streams a compressed copy by default and retains the lossless
-// master (69 MiB) as a decoder fallback. The cap stays just under the
-// Pages per-file limit so a second master, or a video, still trips the check.
+// The cap stays just under the Pages per-file limit so an accidental giant
+// asset (raw master or video) still trips the check.
 const MAX_SINGLE_ASSET_BYTES = 96 * 1024 * 1024;
+const MAX_SEARCH_INDEX_BYTES = 512 * 1024;
 
 async function existingTextFiles(directory, extensions) {
   const files = await walk(directory);
@@ -87,9 +87,9 @@ try {
 
   const required = [
     'index.html', '404.html', 'about/index.html', 'archive/index.html',
-    'posts/index.html', 'projects/index.html', 'thoughts/index.html',
-    'tags/index.html', 'series/index.html', 'explore/index.html', 'privacy/index.html',
-    'cabinet/index.html', 'tools/index.html', 'atom.xml', 'feed.json', 'manifest.webmanifest', 'offline/index.html', 'sw.js',
+    'posts/index.html', 'projects/index.html', 'thoughts/index.html', 'thoughts/rss.xml',
+    'categories/index.html', 'tags/index.html', 'series/index.html', 'explore/index.html', 'privacy/index.html',
+    'tools/index.html', 'atom.xml', 'feed.json', 'manifest.webmanifest', 'offline/index.html', 'sw.js',
     'rss.xml', 'robots.txt', 'sitemap-index.xml', 'sitemap-0.xml', 'search-index.json',
   ];
   for (const relative of required) if (!await isFile(path.join(options.distDir, relative))) fail(`Missing dist/${relative}`);
@@ -147,7 +147,10 @@ try {
     if (!manifest.start_url || !manifest.scope || !Array.isArray(manifest.icons) || manifest.icons.length === 0) fail('manifest.webmanifest is missing install metadata.');
     if (options.base !== '/' && (manifest.start_url !== options.base || manifest.scope !== options.base)) fail('manifest.webmanifest does not use the configured base path.');
   }
-  const searchIndex = parseJson('search-index.json', await readFile(path.join(options.distDir, 'search-index.json'), 'utf8'), fail);
+  const searchIndexPath = path.join(options.distDir, 'search-index.json');
+  const searchIndexBytes = (await stat(searchIndexPath)).size;
+  if (searchIndexBytes > MAX_SEARCH_INDEX_BYTES) fail(`search-index.json exceeds ${MAX_SEARCH_INDEX_BYTES} bytes (${searchIndexBytes} bytes).`);
+  const searchIndex = parseJson('search-index.json', await readFile(searchIndexPath, 'utf8'), fail);
   if (!Array.isArray(searchIndex) || searchIndex.length === 0) fail('search-index.json is empty or not an array.');
   if (Array.isArray(searchIndex) && options.base !== '/' && searchIndex.some((item) => typeof item.url === 'string' && !isAbsoluteUrl(item.url) && !item.url.startsWith(options.base))) fail('Search index contains URLs missing the configured base path.');
 
@@ -209,6 +212,15 @@ try {
     if (source.includes('\uFFFD')) fail(`Replacement character found in generated output: ${relative}`);
     if (/fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net/i.test(source)) fail(`Forbidden font or CDN host found in generated output: ${relative}`);
     if (relative.endsWith('.html')) {
+      const seenIds = new Set();
+      const duplicateIds = new Set();
+      for (const match of source.matchAll(/\bid=(['"])([^'"]+)\1/gi)) {
+        const id = match[2];
+        if (seenIds.has(id)) duplicateIds.add(id);
+        seenIds.add(id);
+      }
+      if (duplicateIds.size) fail(`Duplicate DOM id(s) found in ${relative}: ${[...duplicateIds].join(', ')}`);
+
       for (const match of source.matchAll(/<img\b([^>]*)>/gi)) {
         const attrs = attributes(match[1]);
         if (!Object.hasOwn(attrs, 'alt')) fail(`Image has no alt attribute: ${relative}`);
@@ -242,7 +254,7 @@ try {
   // Two real bugs of exactly this shape shipped before this check existed: the
   // NCM tool answered nothing after leaving and returning to it, and the
   // reading-progress bar plus reading history were dead for a whole first visit.
-  const pageControllers = ['ncm.ts', 'sushi.ts', 'figure-cabinet.ts'];
+  const pageControllers = ['ncm.ts', 'sushi.ts'];
   for (const name of pageControllers) {
     const source = await readFile(path.join(sourceDir, 'scripts', name), 'utf8');
     if (!/astro:page-load/.test(source)) fail(`Page controller src/scripts/${name} never re-binds on astro:page-load, so it goes inert after a client-side navigation.`);
@@ -257,6 +269,82 @@ try {
   const guardAt = enhancements.search(/article\.dataset\.enhanced === '1'\) return;/);
   const cleanupAt = enhancements.indexOf('cleanupArticleEnhancements();');
   if (guardAt < 0 || cleanupAt < 0 || guardAt > cleanupAt) fail('src/scripts/article-enhancements.ts must check the enhanced guard before tearing the previous instance down, or the first visit to a post loses its progress bar and reading history.');
+
+  // Keep SITE.THEME_COLOR / THEME_COLOR_DARK synced with `--fx-bg` in theme.css.
+  const themeCss = await readFile(path.join(sourceDir, 'styles', 'theme.css'), 'utf8');
+  const siteConfigSrc = await readFile(path.join(sourceDir, 'config', 'site.ts'), 'utf8');
+  const lightFxBg = themeCss.match(/html\[data-theme="paper"\]\s*\{([\s\S]*?)\n\}/)?.[1]?.match(/--fx-bg:\s*([^;]+);/)?.[1]?.trim().toLowerCase();
+  const darkFxBg = themeCss.match(/html\[data-theme="paper-dark"\]\s*\{([\s\S]*?)\n\}/)?.[1]?.match(/--fx-bg:\s*([^;]+);/)?.[1]?.trim().toLowerCase();
+  const lightSiteColor = siteConfigSrc.match(/THEME_COLOR:\s*'([^']+)'/)?.[1]?.toLowerCase();
+  const darkSiteColor = siteConfigSrc.match(/THEME_COLOR_DARK:\s*'([^']+)'/)?.[1]?.toLowerCase();
+  if (lightFxBg && lightSiteColor !== lightFxBg) fail(`SITE.THEME_COLOR (${lightSiteColor}) diverges from theme.css light --fx-bg (${lightFxBg}).`);
+  if (darkFxBg && darkSiteColor !== darkFxBg) fail(`SITE.THEME_COLOR_DARK (${darkSiteColor}) diverges from theme.css dark --fx-bg (${darkFxBg}).`);
+
+  // Keep astro.config.mjs `site` and SITE.LOCALE aligned with siteConfig.
+  const astroConfigSrc = await readFile(fromRoot('astro.config.mjs'), 'utf8');
+  const astroSite = astroConfigSrc.match(/\bsite:\s*['"]([^'"]+)['"]/)?.[1]?.replace(/\/+$/, '');
+  const configSite = siteConfigSrc.match(/\bsiteUrl:\s*['"]([^'"]+)['"]/)?.[1]?.replace(/\/+$/, '');
+  if (astroSite && configSite && astroSite !== configSite) {
+    fail(`astro.config.mjs site (${astroSite}) diverges from src/config/site.ts siteUrl (${configSite}).`);
+  }
+  const ogLocale = siteConfigSrc.match(/\bLOCALE:\s*['"]([^'"]+)['"]/)?.[1];
+  if (ogLocale && !/^[a-z]{2}_[A-Z]{2}$/.test(ogLocale)) {
+    fail(`SITE.LOCALE (${ogLocale}) must use Open Graph format language_TERRITORY (e.g. zh_CN).`);
+  }
+
+  // Keep the standalone Service Worker cache prefix aligned with STORAGE_PREFIX.
+  const storagePrefix = siteConfigSrc.match(/STORAGE_PREFIX\s*=\s*'([^']+)'/)?.[1];
+  if (storagePrefix && !serviceWorker.includes(`\`${storagePrefix}-static:`)) {
+    fail(`public/sw.js CACHE_PREFIX should start with "${storagePrefix}-static:" to match STORAGE_PREFIX in src/config/site.ts.`);
+  }
+
+  // Guard against silently missing utility classes across .astro templates and client scripts.
+  const styleFiles = await existingTextFiles(path.join(sourceDir, 'styles'), new Set(['.css']));
+  const astroFiles = await existingTextFiles(sourceDir, new Set(['.astro']));
+  const clientScriptFiles = await existingTextFiles(path.join(sourceDir, 'scripts'), new Set(['.ts']));
+  let combinedAuthorCss = (await Promise.all(styleFiles.map((filename) => readFile(filename, 'utf8')))).join('\n');
+  for (const filename of astroFiles) {
+    const text = await readFile(filename, 'utf8');
+    for (const match of text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) combinedAuthorCss += `\n${match[1]}`;
+  }
+  const definedClasses = new Set();
+  for (const match of combinedAuthorCss.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\.((?:\\.|[a-zA-Z0-9_-])+)/g)) {
+    definedClasses.add(match[1].replace(/\\(.)/g, '$1'));
+  }
+  const allowedHookClasses = new Set([
+    'giscus', 'not-prose', 'island-panel', 'island-player-skip--next',
+    'about-head__text', 'article-toc-mobile__title', 'prose-resource-list',
+    'citrus', 'coral', 'teal', '资源清单',
+    'heading-anchor', 'is-copied', 'is-visible', 'is-active', 'is-zoomed',
+    'is-closing', 'animate-out', 'visible', 'text-primary',
+  ]);
+  for (const filename of astroFiles) {
+    const text = (await readFile(filename, 'utf8'))
+      .replace(/^---[\s\S]*?---/, '')
+      .replace(/<style[\s\S]*?<\/style>/g, '')
+      .replace(/<script[\s\S]*?<\/script>/g, '');
+    const tokens = [];
+    for (const match of text.matchAll(/class="([^"]+)"/g)) {
+      tokens.push(...match[1].split(/\s+/).filter(Boolean));
+    }
+    for (const match of text.matchAll(/class:list=\{\[([\s\S]*?)\]\}/g)) {
+      for (const literal of match[1].matchAll(/['"]([^'"]+)['"]/g)) {
+        tokens.push(...literal[1].split(/\s+/).filter(Boolean));
+      }
+    }
+    const missing = [...new Set(tokens.filter((cls) => !cls.includes('{') && !cls.includes('}') && !allowedHookClasses.has(cls) && !definedClasses.has(cls)))];
+    if (missing.length) fail(`Undefined CSS class(es) in ${path.relative(rootDir, filename).replace(/\\/g, '/')}: ${missing.join(', ')}`);
+  }
+  for (const filename of clientScriptFiles) {
+    const text = await readFile(filename, 'utf8');
+    const tokens = [];
+    for (const match of text.matchAll(/className\s*=\s*['"]([^'"]+)['"]|class=\\?['"]([^'"$\\]+)['"]/g)) {
+      const value = match[1] ?? match[2];
+      tokens.push(...value.split(/\s+/).filter(Boolean));
+    }
+    const missing = [...new Set(tokens.filter((cls) => !cls.includes('${') && !allowedHookClasses.has(cls) && !definedClasses.has(cls)))];
+    if (missing.length) fail(`Undefined CSS class(es) in ${path.relative(rootDir, filename).replace(/\\/g, '/')}: ${missing.join(', ')}`);
+  }
 
   console.log(`Static budget: ${(distBytes / 1024 / 1024).toFixed(2)} MiB total; largest ${largest.file} (${Math.ceil(largest.size / 1024)} KiB).`);
 } catch (error) {

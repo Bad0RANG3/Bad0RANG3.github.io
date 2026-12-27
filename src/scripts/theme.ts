@@ -10,18 +10,18 @@
 // repaint is idempotent.
 import { SITE } from '../config/site';
 import { onMediaChange } from '../lib/compat';
+import { prefersDarkQuery } from '../lib/media';
+import { readStorage, writeStorage } from '../lib/storage';
 
 const LIGHT = SITE.THEME;
 const DARK = SITE.THEME_DARK;
-const media = window.matchMedia('(prefers-color-scheme: dark)');
+const media = prefersDarkQuery();
 
 const systemTheme = () => (media.matches ? DARK : LIGHT);
 
 const storedTheme = () => {
-  try {
-    const stored = localStorage.getItem(SITE.THEME_STORAGE_KEY);
-    if (stored === DARK || stored === LIGHT) return stored;
-  } catch {}
+  const stored = readStorage(SITE.THEME_STORAGE_KEY);
+  if (stored === DARK || stored === LIGHT) return stored;
   return systemTheme();
 };
 
@@ -46,6 +46,8 @@ const updateToggleUI = (theme: string) => {
   const title = isDark ? '切换到亮色' : '切换到深色';
   const pressed = isDark ? 'true' : 'false';
   document.querySelectorAll('#theme-toggle, [data-theme-toggle]').forEach((button) => {
+    const labelNode = button.querySelector('[data-theme-label]');
+    if (labelNode && labelNode.textContent !== label) labelNode.textContent = label;
     if (button.getAttribute('aria-pressed') === pressed && button.getAttribute('aria-label') === label) return;
     button.setAttribute('aria-label', label);
     button.setAttribute('title', title);
@@ -56,12 +58,10 @@ const updateToggleUI = (theme: string) => {
 const applyTheme = (theme: string, persist: boolean) => {
   const next = theme === DARK ? DARK : LIGHT;
   const changed = paint(document, next);
-  if (persist) {
-    try { localStorage.setItem(SITE.THEME_STORAGE_KEY, next); } catch {}
-  }
+  if (persist) writeStorage(SITE.THEME_STORAGE_KEY, next);
   updateToggleUI(next);
   if (changed || persist) {
-    window.dispatchEvent(new CustomEvent('b0-theme-change', { detail: { theme: next } }));
+    window.dispatchEvent(new CustomEvent(SITE.THEME_EVENT, { detail: { theme: next } }));
   }
 };
 
@@ -97,9 +97,7 @@ document.addEventListener('click', (event) => {
 });
 
 onMediaChange(media, () => {
-  try {
-    if (localStorage.getItem(SITE.THEME_STORAGE_KEY)) return;
-  } catch {}
+  if (readStorage(SITE.THEME_STORAGE_KEY)) return;
   applyTheme(systemTheme(), false);
 });
 

@@ -25,6 +25,7 @@ __pycache__/
 *.py[cod]
 
 # IDE
+.vs/
 .vscode/
 .idea/
 *.swp

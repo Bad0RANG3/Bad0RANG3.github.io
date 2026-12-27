@@ -6,7 +6,7 @@
 
 ## 1. 概览
 
-Astro 5 静态站点（`output: 'static'`），Tailwind CSS 4（通过 `@tailwindcss/vite` 接入）+ daisyUI 5，部署到 GitHub Pages。
+Astro 5 静态站点（`output: 'static'`），采用手写精简工具类 `src/styles/utilities.css` + 双主题 sRGB 令牌（已移除 Tailwind CSS / daisyUI 运行时与构建依赖，兼容基线为 Chrome 64 / Edge 79 / Firefox 63 / Safari 12），部署到 GitHub Pages。
 
 两条贯穿全局的设计约束：
 
@@ -18,14 +18,15 @@ Astro 5 静态站点（`output: 'static'`），Tailwind CSS 4（通过 `@tailwin
 ## 2. 目录结构
 
 ```
-├── astro.config.mjs          站点与构建配置（Tailwind v4 走 Vite 插件）
+├── astro.config.mjs          站点与构建配置（LightningCSS 目标基线 + Sitemap 过滤 noindex）
 ├── plugins/                  构建期插件，只被 astro.config.mjs 消费
-│   ├── remark-markdown-components.mjs  把 :::lyric / :::album / :::details 容器指令渲染成歌词块、专辑封面与折叠问答
+│   ├── remark-markdown-components.mjs  把 :::lyric / :::album / :::details / :::note / :::tip / :::important / :::warning / :::caution 容器指令渲染成语义块
 │   ├── remark-figure-images.mjs  独立成段的图片 → 带固有尺寸的 <figure>（尺寸解析复用 src/lib/images.ts）
 │   ├── remark-responsive-images.mjs  给正文图片补 srcset / sizes（必须在 remark-with-base 之前跑）
 │   ├── remark-with-base.mjs    在 Markdown 渲染前改写原始 HTML 里的根相对 URL
 │   ├── rehype-code-tabs.mjs    把相邻且同 group 的代码块合成可切换的 tab 组
-│   ├── rehype-wrap-tables.mjs  给正文表格套一层可横向滚动的容器
+│   ├── rehype-wrap-code.mjs    构建期包裹代码块并渲染语言栏 / 复制按钮
+│   ├── rehype-wrap-tables.mjs  给正文表格套一层可横向滚动 / 移动端卡片化容器
 │   ├── shiki-code-tab-meta.mjs Shiki transformer：把 ```lang tab=… group=… 元数据写到 <pre> 上
 │   └── shiki-slim-code.mjs     Shiki transformer：把内联颜色换成 tk-* 类，拆掉逐行包装（见 §4）
 ├── scripts/                  开发与 CI 脚本
@@ -40,6 +41,8 @@ Astro 5 静态站点（`output: 'static'`），Tailwind CSS 4（通过 `@tailwin
 │   ├── validate-content.mjs    pnpm validate:content
 │   ├── smoke.mjs               pnpm smoke
 │   ├── perf-audit.mjs          pnpm perf:audit（关键路径体积与运行时不变式）
+│   ├── compat-audit.mjs        pnpm compat:audit（老浏览器兼容性基线检查）
+│   ├── generate-theme.mjs      pnpm theme:generate（从主色自动推导 --mix-* sRGB 令牌）
 │   ├── check-syntax-palette.mjs pnpm test:highlight（构建产物里每个代码块与 Shiki 原生输出逐字符比对）
 │   ├── perf/bga-frames.mjs     pnpm perf:frames（无头 Chrome 实测粒子层帧率）
 │   └── dist-fingerprint.mjs    pnpm dist:fingerprint
@@ -98,13 +101,14 @@ Astro 5 静态站点（`output: 'static'`），Tailwind CSS 4（通过 `@tailwin
     │   ├── idle.ts               空闲调度：whenIdle / whenPageSettled（所有「晚点再做」都走这里）
     │   └── scroll.ts             全站共用的滚动帧调度器（见 §6「滚动路径」）
     ├── pages/                  路由（目录结构即 URL 结构）
-    └── styles/
-        ├── theme.css              设计 token（亮/暗两套）——颜色的唯一来源
-        ├── global.css             Tailwind v4 入口（@import / @plugin / @theme / @source）+ 全局组件类
-        ├── prose.css              正文排版；仅文章、碎碎念和隐私页引入
-        ├── article.css            文章布局 / 目录 / 代码工具条 / 灯箱；仅文章页引入
+    ├── styles/
+        ├── theme.css              设计 token（亮/暗两套 sRGB + --rgb-* + --mix-*）——颜色的唯一来源
+        ├── utilities.css          精简手写工具类与基础重置（替代 Tailwind v4 + daisyUI v5，兼容 Chrome 64 / Safari 12）
+        ├── global.css             全局布局、导航、卡片、按钮、抽屉与打印样式
+        ├── prose.css              正文排版、提示块、标题锚点、脚注与表格；仅文章、碎碎念和隐私页引入
+        ├── article.css            文章布局 / 目录 / 代码工具条 / 版权卡 / 灯箱；仅文章页引入
         ├── island.css             动态岛（头部胶囊 + 展开面板）的全部样式，唯一归属
-        └── tools/*.css           各工具页私有样式
+        └── tools/*.css            各工具页私有样式
 ```
 
 字体有三种角色，全部自托管在 `public/fonts/`，不依赖任何外部 CDN：`--font-display`（Playfair Display，拉丁展示字：站名、分区标签、各级标题里的拉丁部分）、`--font-sans`（Roboto + 系统中文字体，界面与正文）、`--font-mono`（JetBrains Mono，代码 / 按键 / 数字 / 小型大写英文标签）。三者都在 `global.css` 的 `@theme` 里定义一次，`@font-face` 由 `BaseLayout` 统一声明；Roboto 与 Playfair 都是可变字体，一个文件覆盖各自用到的字重区间。
@@ -176,8 +180,8 @@ Astro 5 静态站点（`output: 'static'`），Tailwind CSS 4（通过 `@tailwin
 1. `pnpm new:post` / `new:thought` / `new:project` 生成符合 schema 的骨架（三个脚本共享 `scripts/lib/`）。
 2. `src/content/config.ts` 定义 frontmatter schema，字段不合规会在 `astro check` / 构建期报错。
 3. `pnpm validate:content` 在构建前做更深一层校验：日期真实性、标签重复、`seriesOrder` 冲突、封面文件是否存在、正文里的本地图片/链接是否可达、公开 slug 是否重复，以及正文里的 Markdown 块指令拼写（见下方「正文只写 Markdown」）。代码块与行内代码在检查链接前会被剥掉——教程里写成示例的 `![说明](/image.webp)` 不该被当成缺失文件。
-4. remark 链按顺序跑：先是 `plugins/remark-markdown-components.mjs`，把 `:::lyric` / `:::album` / `:::details` 三类容器指令变成歌词块、专辑封面与折叠问答（见下方「正文只写 Markdown」），然后才是 `plugins/remark-figure-images.mjs`，把独立成段的图片升级成带 `width`/`height` 的 `<figure>`（尺寸走 `src/lib/images.ts` 的同一套解析；没有尺寸时手机上的长教程会一路抖），接着 `plugins/remark-responsive-images.mjs` 补 `srcset`/`sizes`，最后 `plugins/remark-with-base.mjs` 改写内嵌原始 HTML 与链接的根相对 URL。**顺序不能反**：figure 里写出的是未加 base 的 `src`，交给后一步去加前缀；而 `:::album` 里的图片必须仍是 mdast 的 `image` 节点，才轮得到后面两步给它尺寸和 `srcset`。
-5. rehype 链：`plugins/shiki-code-tab-meta.mjs`（Shiki transformer，把 ` ```lang tab="…" group="…" ` 读成 `<pre>` 的属性）→ `plugins/shiki-slim-code.mjs`（同一个 Shiki 阶段，把内联颜色改写成 `tk-*` 类并拆掉逐行包装，见下方「代码块的着色方式」）→ `plugins/rehype-code-tabs.mjs`（把相邻且同 group 的块合成 `role="tablist"` 的 tab 组，单块 group 自动降级为普通代码块）→ `plugins/rehype-wrap-tables.mjs`。插件只产标记与 ARIA，切换与复制在 `src/scripts/article-enhancements.ts`。
+4. remark 链按顺序跑：先是 `plugins/remark-markdown-components.mjs`，把 `:::lyric` / `:::album` / `:::details` 及五类提示块指令（`:::note` / `:::tip` / `:::important` / `:::warning` / `:::caution`）变成对应语义块（见下方「正文只写 Markdown」），然后才是 `plugins/remark-figure-images.mjs`，把独立成段的图片升级成带 `width`/`height` 的 `<figure>`（尺寸走 `src/lib/images.ts` 的同一套解析；没有尺寸时手机上的长教程会一路抖），接着 `plugins/remark-responsive-images.mjs` 补 `srcset`/`sizes`，最后 `plugins/remark-with-base.mjs` 改写内嵌原始 HTML 与链接的根相对 URL。**顺序不能反**：figure 里写出的是未加 base 的 `src`，交给后一步去加前缀；而 `:::album` 里的图片必须仍是 mdast 的 `image` 节点，才轮得到后面两步给它尺寸和 `srcset`。
+5. rehype 链：`plugins/shiki-code-tab-meta.mjs`（Shiki transformer，把 ` ```lang tab="…" group="…" ` 读成 `<pre>` 的属性）→ `plugins/shiki-slim-code.mjs`（同一个 Shiki 阶段，把内联颜色改写成 `tk-*` 类并拆掉逐行包装，见下方「代码块的着色方式」）→ `plugins/rehype-code-tabs.mjs`（把相邻且同 group 的块合成 `role="tablist"` 的 tab 组，单块 group 自动降级为普通代码块）→ `plugins/rehype-wrap-code.mjs`（构建期包裹语言栏和复制按钮）→ `plugins/rehype-wrap-tables.mjs`。标签切换、代码复制以及基于 Astro 实际生成 `id` 的标题 `#` 锚点直链复制都在 `src/scripts/article-code.ts`。
 6. `pnpm smoke` 检查产物本身：必需路由、JSON-LD、feed、manifest、sitemap、图片 `alt`、体积预算、base 前缀是否完整等。
 7. `pnpm smoke` 还做两条**源码级**断言，因为下面这类回归在产物里完全看不出来，`astro check` 也管不到：
    - `src/scripts/ncm.ts` / `sushi.ts` 必须同时具备 `astro:page-load` 重绑定与 `dataset.bound` 重入守卫；
@@ -321,18 +325,15 @@ pnpm perf:frames --url http://127.0.0.1:4321/posts/<slug>/ --ms 3000
 
 ---
 
-## 6. 样式编译：Tailwind v4 + daisyUI 5
+## 6. 样式编译与兼容基线
 
-样式入口是 `src/styles/global.css`：`@import 'tailwindcss' source(none)`、`@plugin 'daisyui' { include: ... }`、`@theme`（原 `tailwind.config.mjs` 的扩展）与 `@source`。正文由 `prose.css` 完整定义，不再叠加 typography 插件生成的默认排版。几个必须记住的点：
+样式入口由 `BaseLayout.astro` 按顺序引入：`theme.css` → `utilities.css` → `global.css` → `island.css`。项目**不再使用 Tailwind CSS v4 或 daisyUI v5**；`utilities.css` 只保留模板实际用到的重置、工具类与三个基础原语（`.btn` / `.badge` / `.modal`），全部由 LightningCSS 按 Chrome 64 / Edge 79 / Firefox 63 / Safari 12 基线降级并补齐前缀：
 
-- **daisyUI 5 不会自动 tree-shake。** 它的 `addComponents` 默认输出全部组件，所以 `global.css` 用**白名单** `include` 只放行本站真正用到的 `modal` / `button` / `badge` 三个组件，外加 `rootcolor`、`svg`、`scrollbar`、`properties`、`rootscrollgutter`、`rootscrolllock` 六个 base 项。**新增组件类前，先把名字加进 `include`**，否则会静默丢失样式（这是白名单相对 `exclude` 黑名单的代价，换来的是「漏加会立刻表现为没样式」而不是「多打了 58 个组件没人发现」）。
-  - **实测：改成白名单并没有缩小产物。** 量过 `@layer daisyui*` 的五个子层，改前改后逐字节一致（合计约 13 KiB 裸文本）。原因是 daisyUI 的组件 CSS 被 Tailwind/Lightning 内联进 `@layer utilities` 那个三十多 KiB 的大块里，和自家工具类交织在同一层（块内还嵌着 `@media(width>=80rem)` 的响应式工具类），无法按 daisyUI 边界整段切除。共享包 gzip 前后是 15612 → 15628 B，属于噪声。**所以这个改动是为了语义清晰，不要期待体积收益**；想真正瘦 CSS 只能减少自己写的工具类用法。
-- **`source(none)` 关掉 Tailwind 的自动内容探测**，只认 `@source` 明确列出的文件。默认探测会扫整个项目（遵守 `.gitignore`），`pnpm-lock.yaml`、`ARCHITECTURE.md` 里任何一个像工具类的普通词都会被编译成一条没人匹配的规则——实测它负责了产物里 35 条「永不匹配」选择器中的 7 条：`.absolute`、`.backdrop-filter`、`.contents`、`.table`、`.text-white`、`.text-wrap`、`.text-base-content/35`。**剩下那些（`.static`、`.container`、`.blur`、`.filter`、`.transform`、`.italic`、`.resize`）扫不掉**，因为它们出在我们自己 `<style>` 块里的 `position: static`、`filter:`、`transform:` 这些声明文本上——不要为了消掉它们去改扫描配置，那是白费劲。`@source not '../content/**'` 继续把文章正文排除，避免散文里的 `card`、`step`、`stack` 命中 daisyUI 组件名把整套组件拉进产物。
-  - 剩下的死选择器（`.verify/perf/dead-css.mjs` 会列出）只有 daisyUI 那几个无法单独排除的（`.modal-*`、`.btn-active`、`.btn-disabled`、`.theme-controller`）和少数确实写在源码 `<style>` 里的词（`blur`、`italic`、`relative`…）。**这个脚本同时会报「用到了但没有样式」**，那是比多几条规则更危险的回归方向；改动样式后跑一次。
-- **不要写死 daisyUI 旧版本的变量名。** v5 使用 `--color-primary` / `--color-base-content`（完整 oklch 颜色），不再有 `--p` / `--bc` / `--b1`。工具页里的半透明色统一写成 `color-mix(in srgb, var(--color-primary) 20%, transparent)`。
-- **不要用 `oklch(from … l c h / a)` 这种相对颜色写法。** 它和 `color-mix()` 表达同一件事（同一个颜色、指定 alpha），但相对颜色要 Chrome/Edge 122、Safari 18；`color-mix()` 从 Chrome/Edge 111、Safari 16.2、Firefox 113 就有，正好落在基线内。两者等价性已逐像素验证：冻结动画后在 12 个页面上比对 67,622 个颜色值，零差异（主题切换带过渡，采样前若不禁用过渡会采到中间色，产生 1–2/255 的假差异）。
-- **`backdrop-filter` 只允许出现在「打开时才存在」的浮层上**：对话框 `::backdrop`、抽屉面板、跳过链接。它曾经也用在三个**滚动期间一直在场**的元素上——返回顶部按钮、代码块复制按钮、粘性文章目录——那意味着每滚一帧，合成器都要把这几块后面的内容重新取景 + 模糊一次。三处现在都是不透明表面（`--fx-surface-strong` / `--fx-surface`），实测差异分别是 15/255 与 3/255。新增滚动期常驻的浮层请用不透明背景。
-- 全站共享包仍可能命名为 `dist/_astro/about.*.css`，它由 `BaseLayout` 引入，文件名不代表只服务关于页。`prose.css` 只在文章、碎碎念和隐私页加载，`article.css` 只在文章页加载；工具页继续各自加载私有样式。不要把这些页面专属样式重新放回共享入口。
+- **禁止在运行态 CSS 里使用 `oklch()`、`color-mix()`、`light-dark()`、`@layer`、`@property`、`:has()`、`container-type` 或 `aspect-ratio`**（`pnpm compat:audit` 会硬性拦截）。
+- 半透明混合色统一在 `src/styles/theme.css` 用 sRGB hex / `rgba()` 与 `--mix-*` 预计算。更换主题主色时用 `pnpm theme:generate -- --mode=light|dark --accent=#... --secondary=#...` 生成对应值。
+- `src/lib/og.ts` 构建期直接读取 `src/styles/theme.css` 里的 `paper` 令牌渲染 OG 图；`src/scripts/atmosphere.ts` 运行期读取 `--rgb-fx-accent`，避免颜色在多处重复定义。
+- **`backdrop-filter` 只允许出现在「打开时才存在」的浮层上**：对话框 `::backdrop`、抽屉面板、跳过链接。滚动期常驻元素（返回顶部按钮、代码块复制按钮、粘性文章目录）保持不透明背景，避免每帧重模糊。
+- `prose.css` 只在文章、碎碎念和隐私页加载，`article.css` 只在文章页加载；工具页各自加载私有样式。不要把页面专属样式放回共享入口。
 
 ### 响应式图片（`src/lib/images.ts` + `plugins/remark-responsive-images.mjs`）
 

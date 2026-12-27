@@ -1,7 +1,9 @@
 ---
+import { ROUTES } from '../../config/routes';
 import { withBase } from '../../lib/urls';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageHeader from '../../components/ui/PageHeader.astro';
+import '../../styles/tools/shared.css';
 import '../../styles/tools/ncm.css';
 ---
 
@@ -9,25 +11,25 @@ import '../../styles/tools/ncm.css';
   title="NCM 解密"
   description="在浏览器本地将网易云音乐 NCM 文件转换为 MP3 或 FLAC。"
 >
-  <div class="site-frame py-6 sm:py-10">
+  <div class="site-frame page-shell">
     <PageHeader label="NCM" title="NCM 解密" />
 
     <div class="ncm-shell">
-      <section class="ncm-intro hard-card rounded-[1.75rem] p-6 sm:p-8">
+      <section class="tool-intro ncm-intro hard-card p-6 sm:p-8">
         <div>
-          <p class="ncm-eyebrow">本地处理</p>
-          <h2 class="ncm-title">把 NCM 文件还原成可播放音频</h2>
-          <p class="ncm-copy">
+          <p class="tool-eyebrow">本地处理</p>
+          <h2 class="tool-title">把 NCM 文件还原成可播放音频</h2>
+          <p class="tool-copy ncm-copy">
             拖入 <code>.ncm</code> 文件，在浏览器本地转成 MP3 / FLAC。
           </p>
         </div>
       </section>
 
-      <section class="ncm-card hard-card rounded-[1.75rem] p-5 sm:p-7" aria-labelledby="ncm-upload-title">
+      <section class="ncm-card hard-card p-5 sm:p-7" aria-labelledby="ncm-upload-title">
         <div class="ncm-section-head">
           <div>
-            <p class="ncm-eyebrow">第 1 步</p>
-            <h2 id="ncm-upload-title" class="ncm-section-title">添加 NCM 文件</h2>
+            <p class="tool-eyebrow">第 1 步</p>
+            <h2 id="ncm-upload-title" class="tool-section-title">添加 NCM 文件</h2>
           </div>
           <span id="ncm-status" class="ncm-status" role="status" aria-live="polite">等待添加文件</span>
         </div>
@@ -64,11 +66,11 @@ import '../../styles/tools/ncm.css';
         </button>
       </section>
 
-      <section class="ncm-card hard-card rounded-[1.75rem] p-5 sm:p-7" aria-labelledby="ncm-results-title">
+      <section class="ncm-card hard-card p-5 sm:p-7" aria-labelledby="ncm-results-title">
         <div class="ncm-section-head">
           <div>
-            <p class="ncm-eyebrow">第 2 步</p>
-            <h2 id="ncm-results-title" class="ncm-section-title">转换结果</h2>
+            <p class="tool-eyebrow">第 2 步</p>
+            <h2 id="ncm-results-title" class="tool-section-title">转换结果</h2>
           </div>
           <div class="ncm-result-actions">
             <button type="button" class="ncm-link-button ncm-download-all" id="ncm-download-all" hidden>下载全部</button>
@@ -83,7 +85,7 @@ import '../../styles/tools/ncm.css';
         </div>
       </section>
 
-      <a class="ncm-back-link" href={withBase('/tools/')}>← 返回工具箱</a>
+      <a class="tool-back-link" href={withBase(ROUTES.TOOLS)}>← 返回工具箱</a>
     </div>
   </div>
 </BaseLayout>

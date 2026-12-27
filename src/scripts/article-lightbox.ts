@@ -1,4 +1,5 @@
 import { closeDialog as closeNativeDialog, isDialogOpen, openDialog } from '../lib/compat';
+import { reducedMotionQuery } from '../lib/media';
 
 export const initArticleLightbox = (article: HTMLElement, signal: AbortSignal): (() => void) => {
   // Images: one dialog per article, created lazily on first zoom and reused so
@@ -28,7 +29,7 @@ export const initArticleLightbox = (article: HTMLElement, signal: AbortSignal): 
   let index = 0;
   let zoomed = false;
   let trigger: HTMLImageElement | null = null;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reducedMotion = reducedMotionQuery();
 
   const setZoom = (value: boolean) => {
     zoomed = value;

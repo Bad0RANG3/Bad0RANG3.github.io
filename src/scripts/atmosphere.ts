@@ -1,4 +1,5 @@
 import { onMediaChange } from '../lib/compat';
+import { reducedMotionQuery } from '../lib/media';
 import keyframes from '../data/atmosphere-keyframes.json';
 
 // Reproduce the 640 × 480 SVG background embedded in https://synthion.space/.
@@ -28,10 +29,15 @@ const SOURCE_WIDTH = 640;
 const SOURCE_HEIGHT = 480;
 const ALPHA = 0.11;
 const TAU = Math.PI * 2;
-const DARK = 'rgb(147, 161, 255)';
-const LIGHT = 'rgb(84, 103, 232)';
 const FRAMES = 21;
 const SEGMENTS = FRAMES - 1;
+
+const readAccentColor = () => {
+  const styles = getComputedStyle(document.documentElement);
+  const rgb = styles.getPropertyValue('--rgb-fx-accent').trim();
+  if (rgb) return `rgb(${rgb})`;
+  return styles.getPropertyValue('--fx-accent').trim() || 'rgb(84, 103, 232)';
+};
 
 interface TimelineData {
   count: number;
@@ -121,7 +127,7 @@ export const startAtmosphere = () => {
   if (!context) return;
   canvas.dataset.bound = '1';
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reduceMotion = reducedMotionQuery();
   const cores = navigator.hardwareConcurrency || 0;
   const memory = (navigator as { deviceMemory?: number }).deviceMemory;
   const still = (typeof memory === 'number' && memory > 0 && memory <= 2) || (cores > 0 && cores <= 2);
@@ -133,7 +139,7 @@ export const startAtmosphere = () => {
   let resizeFrame = 0;
   let lastFrame = 0;
   let elapsed = 0;
-  let color = document.documentElement.dataset.theme === 'paper-dark' ? DARK : LIGHT;
+  let color = readAccentColor();
 
   const { count, x: xs, y: ys, r: rs, o: os, solid, fading } = timeline;
 
@@ -162,10 +168,13 @@ export const startAtmosphere = () => {
     const fadingTracks = fading[first < SEGMENTS ? first : SEGMENTS - 1];
 
     context.clearRect(0, 0, SOURCE_WIDTH + 1, SOURCE_HEIGHT + 1);
-    context.fillStyle = color;
 
     if (solidTracks.length) {
+      // Zero pairwise overlaps across all 20 segments: batch all solid circles
+      // into one path and one fill() call per frame for identical pixels at a
+      // fraction of the Canvas 2D rasterization cost.
       context.globalAlpha = ALPHA;
+      context.beginPath();
       for (let i = 0; i < solidTracks.length; i += 1) {
         const track = solidTracks[i];
         const i0 = base0 + track;
@@ -173,16 +182,13 @@ export const startAtmosphere = () => {
         const x0 = xs[i0];
         const y0 = ys[i0];
         const r0 = rs[i0];
-        context.beginPath();
-        context.arc(
-          x0 + (xs[i1] - x0) * t,
-          y0 + (ys[i1] - y0) * t,
-          r0 + (rs[i1] - r0) * t,
-          0,
-          TAU,
-        );
-        context.fill();
+        const cx = x0 + (xs[i1] - x0) * t;
+        const cy = y0 + (ys[i1] - y0) * t;
+        const r = r0 + (rs[i1] - r0) * t;
+        context.moveTo(cx + r, cy);
+        context.arc(cx, cy, r, 0, TAU);
       }
+      context.fill();
     }
 
     for (let i = 0; i < fadingTracks.length; i += 1) {
@@ -236,7 +242,8 @@ export const startAtmosphere = () => {
   };
 
   const themeObserver = new MutationObserver(() => {
-    color = document.documentElement.dataset.theme === 'paper-dark' ? DARK : LIGHT;
+    color = readAccentColor();
+    context.fillStyle = color;
     if (canvas.isConnected) paint();
     else stop();
   });

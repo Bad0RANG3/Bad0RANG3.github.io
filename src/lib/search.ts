@@ -1,7 +1,6 @@
 import { getPublishedPosts, getThoughts } from './content';
 import { projects } from '../config/projects';
 import { tools } from '../config/tools';
-import { cabinetFigures } from '../config/figure-cabinet';
 import { postPath, ROUTES, thoughtAnchor, toolPath } from '../config/routes';
 import { withBase } from './urls';
 
@@ -43,22 +42,16 @@ function cleanBody(body: string) {
 }
 
 /**
- * Builds a compact searchable summary (all Markdown headings + a leading excerpt)
- * instead of shipping hundreds of kilobytes of raw article prose into the
- * browser's memory on low-RAM devices.
+ * Returns the full cleaned prose body so long reference docs (e.g. software
+ * lists and setup guides) stay completely searchable without duplicating
+ * headings that are already present in the body.
  */
-function indexBody(body: string, maxChars = 600) {
-  const headings = [...body.matchAll(/^#{1,4}\s+(.+)$/gm)]
-    .map((m) => m[1].replace(/[`*_~[\]()]/g, '').trim())
-    .filter(Boolean)
-    .join(' ');
-  const cleaned = cleanBody(body);
-  const excerpt = cleaned.slice(0, maxChars);
-  return headings ? `${headings} ${excerpt}` : excerpt;
+function indexBody(body: string) {
+  return cleanBody(body);
 }
 
 export async function getSearchDocuments(): Promise<SearchDocument[]> {
-  const posts = await getPublishedPosts();
+  const posts = (await getPublishedPosts()).filter((post) => !post.data.noindex);
   const thoughts = await getThoughts();
   const postDocuments: SearchDocument[] = posts.map((post) => ({
     slug: post.slug,
@@ -74,7 +67,7 @@ export async function getSearchDocuments(): Promise<SearchDocument[]> {
     url: withBase(postPath(post.slug)),
   }));
   const thoughtDocuments: SearchDocument[] = thoughts.map((thought) => ({
-    slug: thought.id,
+    slug: thought.slug,
     title: '碎碎念 · ' + thought.data.date.toISOString().slice(0, 10),
     description: cleanBody(thought.body ?? '').slice(0, 180),
     body: cleanBody(thought.body ?? ''),
@@ -104,21 +97,9 @@ export async function getSearchDocuments(): Promise<SearchDocument[]> {
     tags: tool.search.tags,
     category: '在线工具',
     date: '',
-    featured: true,
+    featured: false,
     type: 'tool',
     url: withBase(toolPath(tool.slug)),
   }));
-  const cabinetDocument: SearchDocument = {
-    slug: 'cabinet',
-    title: '赛博手办柜',
-    description: `${cabinetFigures.map((figure) => figure.name).join(' / ')} 的 3D 手办柜：模型、骨骼、姿态与贴图在线实时预览。`,
-    body: `赛博手办柜 3D 模型 查看器 手办 蔚蓝档案 Blue Archive 百合园圣娅 圣娅 圣亚 Seia 泳装 生死狙击 4399 猫女特工 cia_girl 骨骼 蒙皮 glTF WebGL 动画 姿态 ${cabinetFigures.map((figure) => `${figure.name} ${figure.role} ${figure.series}`).join(' ')}`,
-    tags: ['3D', '模型', '手办柜', '蔚蓝档案'],
-    category: '手办柜',
-    date: '',
-    featured: true,
-    type: 'project',
-    url: withBase(`${ROUTES.CABINET}/`),
-  };
-  return [...postDocuments, ...thoughtDocuments, cabinetDocument, ...projectDocuments, ...toolDocuments];
+  return [...postDocuments, ...thoughtDocuments, ...projectDocuments, ...toolDocuments];
 }

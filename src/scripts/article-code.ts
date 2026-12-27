@@ -1,9 +1,10 @@
 import { copyText } from '../lib/clipboard';
+import { reducedMotionQuery } from '../lib/media';
 
 export const initArticleCode = (article: HTMLElement, signal: AbortSignal) => {
   // Code blocks and copy chips are wrapped at build time (`rehype-wrap-code.mjs`)
   // so no `<pre>` subtree is detached or shifted after first paint.
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reduceMotion = reducedMotionQuery();
 
   // Tabbed code groups. The markup is server-rendered, so the bar and panels
   // are already in place before this runs; without this script every panel
@@ -57,11 +58,42 @@ export const initArticleCode = (article: HTMLElement, signal: AbortSignal) => {
     activate(Number(group.dataset.active ?? 0) || 0, false, false);
   });
 
-  // One delegated listener rather than one closure per block: the maimai
-  // reference post carries 40+ code blocks, and every one of them used to keep
-  // its own listener alive for the whole visit.
+  // Append text-free permalink anchors using the exact ids Astro generated for
+  // each heading (Astro runs rehypeHeadingIds after custom rehypePlugins).
+  article.querySelectorAll<HTMLElement>('[data-article-body] h2[id], [data-article-body] h3[id], [data-article-body] h4[id]').forEach((heading) => {
+    if (!heading.id || heading.querySelector('.heading-anchor')) return;
+    const anchor = document.createElement('a');
+    anchor.className = 'heading-anchor';
+    anchor.href = `#${heading.id}`;
+    anchor.setAttribute('aria-label', '复制本节链接');
+    anchor.title = '复制本节链接';
+    anchor.setAttribute('data-heading-anchor', '');
+    heading.append(anchor);
+  });
+
+  // One delegated listener handles both code copy chips and heading anchors.
   article.addEventListener('click', async (event) => {
-    const button = event.target instanceof Element ? event.target.closest('[data-copy-code]') : null;
+    const target = event.target instanceof Element ? event.target : null;
+    const anchor = target?.closest<HTMLAnchorElement>('[data-heading-anchor]');
+    if (anchor) {
+      const hash = anchor.getAttribute('href') || '';
+      if (!hash.startsWith('#')) return;
+      event.preventDefault();
+      const url = `${window.location.href.split('#', 1)[0]}${hash}`;
+      try { history.replaceState(null, '', hash); } catch {}
+      const copied = await copyText(url);
+      if (signal.aborted || !copied) return;
+      anchor.classList.add('is-copied');
+      anchor.setAttribute('aria-label', '已复制本节链接');
+      window.setTimeout(() => {
+        if (signal.aborted) return;
+        anchor.classList.remove('is-copied');
+        anchor.setAttribute('aria-label', '复制本节链接');
+      }, 1500);
+      return;
+    }
+
+    const button = target?.closest('[data-copy-code]');
     if (!(button instanceof HTMLButtonElement)) return;
     // The chip sits in the bar, which is a sibling of the panel, so the code is
     // read from the nearest frame. Inside a tabbed group only the visible panel

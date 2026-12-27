@@ -1,6 +1,7 @@
 import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { siteConfig } from '../config/site';
@@ -129,6 +130,26 @@ export const ogImagePath = (slug: string) => `/og/${slug}.png`;
 type Node = { type: string; props: { style?: Record<string, unknown>; children?: unknown } };
 const el = (type: string, style: Record<string, unknown>, children?: unknown): Node => ({ type, props: { style, children } });
 
+/** Reads light-theme tokens directly from theme.css so OG cards share one palette source. */
+const loadOgPalette = () => {
+  const css = readFileSync(path.resolve(process.cwd(), 'src', 'styles', 'theme.css'), 'utf8');
+  const lightBlock = css.match(/html\[data-theme="paper"\]\s*\{([\s\S]*?)\n\}/)?.[1] ?? css;
+  const pick = (name: string, fallback: string) =>
+    lightBlock.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1]?.trim() ?? fallback;
+  return {
+    bg: pick('color-base-100', '#ffffff'),
+    bgSoft: pick('color-base-200', '#f5f7fd'),
+    tint: pick('color-base-300', '#e8ebf7'),
+    text: pick('fx-text', '#101223'),
+    muted: pick('fx-muted', '#474b66'),
+    accent: pick('accent-primary', '#5467e8'),
+    accentSoft: pick('accent-primary-soft', '#3f4fd4'),
+    accentAlt: pick('accent-secondary', '#7d7ce8'),
+  };
+};
+
+const ogPalette = loadOgPalette();
+
 export async function renderOgImage(post: Post): Promise<Uint8Array> {
   const font = await loadFont();
   if (!font) throw new Error('OG font unavailable');
@@ -142,19 +163,19 @@ export async function renderOgImage(post: Post): Promise<Uint8Array> {
     flexDirection: 'column',
     justifyContent: 'space-between',
     padding: '72px 80px',
-    background: 'linear-gradient(135deg, #ffffff 0%, #f4f6ff 45%, #c1c8f7 100%)',
-    color: '#101223',
+    background: `linear-gradient(135deg, ${ogPalette.bg} 0%, ${ogPalette.bgSoft} 45%, ${ogPalette.tint} 100%)`,
+    color: ogPalette.text,
     fontFamily: 'Noto Sans SC',
   }, [
-    el('div', { display: 'flex', alignItems: 'center', gap: '18px', fontSize: 30, color: '#3f4fd4' }, [
-      el('div', { width: '56px', height: '8px', borderRadius: '8px', background: 'linear-gradient(90deg, #5467e8, #7d7ce8)' }),
+    el('div', { display: 'flex', alignItems: 'center', gap: '18px', fontSize: 30, color: ogPalette.accentSoft }, [
+      el('div', { width: '56px', height: '8px', borderRadius: '8px', background: `linear-gradient(90deg, ${ogPalette.accent}, ${ogPalette.accentAlt})` }),
       siteConfig.title,
     ]),
     el('div', { display: 'flex', flexDirection: 'column', gap: '26px' }, [
       el('div', { fontSize: titleSize, lineHeight: 1.2, letterSpacing: '-0.01em' }, title),
-      el('div', { fontSize: 30, lineHeight: 1.5, color: '#474b66', maxHeight: '90px', overflow: 'hidden' }, post.data.description),
+      el('div', { fontSize: 30, lineHeight: 1.5, color: ogPalette.muted, maxHeight: '90px', overflow: 'hidden' }, post.data.description),
     ]),
-    el('div', { display: 'flex', justifyContent: 'space-between', fontSize: 26, color: '#474b66' }, [
+    el('div', { display: 'flex', justifyContent: 'space-between', fontSize: 26, color: ogPalette.muted }, [
       post.data.category ? `${post.data.category}` : '',
       siteHost,
     ]),

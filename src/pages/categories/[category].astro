@@ -1,0 +1,45 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/blog/PostCard.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import EmptyState from '../../components/ui/EmptyState.astro';
+import { ROUTES, categoryPath } from '../../config/routes';
+import { getAllCategories, getPostsByCategory } from '../../lib/taxonomy';
+import { withBase } from '../../lib/urls';
+
+export async function getStaticPaths() {
+  const categories = await getAllCategories();
+  return categories.map((category) => ({ params: { category }, props: { category } }));
+}
+
+const { category } = Astro.props;
+const posts = await getPostsByCategory(category);
+---
+
+<BaseLayout
+  title={`分类：${category}`}
+  description={`查看「${category}」分类下的全部文章。`}
+  breadcrumbs={[
+    { name: '首页', path: ROUTES.HOME },
+    { name: '分类', path: `${ROUTES.CATEGORIES}/` },
+    { name: category, path: categoryPath(category) },
+  ]}
+>
+  <div class="site-frame page-shell">
+    <a href={withBase(ROUTES.CATEGORIES)} class="link-underline mb-3 inline-flex text-xs font-bold">← 全部分类</a>
+    <PageHeader
+      label="Category"
+      title={category}
+      description={`共 ${posts.length} 篇文章。`}
+    />
+    {posts.length === 0 ? (
+      <EmptyState message="暂无文章" />
+    ) : (
+      <div class="grid gap-5 sm:gap-6 md:grid-cols-2 xl:grid-cols-3">
+        {posts.map((post, i) => (
+          <div style={`--reveal-delay:${i * 70}ms`}><PostCard post={post} headingTag="h2" /></div>
+        ))}
+      </div>
+    )}
+  </div>
+</BaseLayout>

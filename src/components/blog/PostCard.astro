@@ -2,18 +2,23 @@
 import type { Post } from '../../lib/content';
 import { getPostReadingMinutes } from '../../lib/content';
 import { formatDate } from '../../lib/date';
+import { imageSrcSet } from '../../lib/images';
+import { withBaseSrcSet } from '../../lib/urls';
 import { postPath } from '../../config/routes';
 import ContentCard from '../ui/ContentCard.astro';
 
 interface Props {
   post: Post;
   headingTag?: 'h2' | 'h3';
+  showCover?: boolean;
 }
 
-const { post, headingTag = 'h3' } = Astro.props;
+const { post, headingTag = 'h3', showCover = true } = Astro.props;
 const readingMinutes = getPostReadingMinutes(post);
 const latestDate = post.data.updatedDate ?? post.data.date;
 const meta = `${formatDate(latestDate)} · ${readingMinutes} 分钟阅读`;
+const cover = showCover ? post.data.cover : undefined;
+const coverSrcSet = cover ? withBaseSrcSet(imageSrcSet(cover, [480, 736])) : undefined;
 ---
 
 <ContentCard
@@ -22,6 +27,9 @@ const meta = `${formatDate(latestDate)} · ${readingMinutes} 分钟阅读`;
   description={post.data.description}
   label={post.data.category}
   meta={meta}
+  cover={cover}
+  coverAlt={post.data.coverAlt}
+  coverSrcSet={coverSrcSet}
   tone="teal"
   headingTag={headingTag}
 />

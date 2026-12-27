@@ -10,13 +10,26 @@ const { author } = siteConfig;
 
 <footer class:list={['site-footer', compact && 'site-footer--compact']}>
   <div class="site-frame footer-inner">
-    <p>© {new Date().getFullYear()}{' '}{author.name}</p>
+    <p>
+      © {new Date().getFullYear()}{' '}{author.name}
+      {!compact && siteConfig.license && (
+        <>
+          <span class="footer-sep" aria-hidden="true">·</span>
+          <a href={siteConfig.license.url} target="_blank" rel="noopener noreferrer license">{siteConfig.license.name}</a>
+        </>
+      )}
+    </p>
     <nav aria-label="页脚导航">
       {!compact && <>
+        <a href={withBase(ROUTES.CATEGORIES)}>分类</a>
+        <a href={withBase(ROUTES.TAGS)}>标签</a>
+        <a href={withBase(ROUTES.SERIES)}>系列</a>
         <a href={withBase(ROUTES.ARCHIVE)}>归档</a>
         <a href={withBase(ROUTES.ABOUT)}>关于</a>
         <a href={withBase(ROUTES.PRIVACY)}>隐私</a>
         <a href={'mailto:' + author.email}>联系</a>
+        <a href={withBase(ROUTES.ATOM)}>Atom</a>
+        <a href={withBase(ROUTES.JSON_FEED)}>JSON</a>
       </>}
       <a href={withBase(ROUTES.RSS)}>RSS</a>
     </nav>
@@ -35,6 +48,7 @@ const { author } = siteConfig;
     font-size: var(--type-meta);
   }
   p { margin: 0; }
+  .footer-sep { margin-inline: 0.4rem; opacity: 0.6; }
   nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
   a { display: inline-flex; align-items: center; min-height: 2rem; }
   a:hover { color: var(--fx-accent); }

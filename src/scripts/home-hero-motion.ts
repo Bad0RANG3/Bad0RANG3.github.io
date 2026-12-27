@@ -1,4 +1,5 @@
 import { onMediaChange } from '../lib/compat';
+import { finePointerQuery, reducedMotionQuery } from '../lib/media';
 
 // The homepage owns these listeners; none should survive a ClientRouter swap.
 let cleanup: (() => void) | undefined;
@@ -12,8 +13,8 @@ const initHeroMotion = () => {
 
   const controller = new AbortController();
   const { signal } = controller;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+  const reducedMotion = reducedMotionQuery();
+  const finePointer = finePointerQuery();
   let visible = true;
   let bounds: DOMRect | undefined;
   let frame = 0;

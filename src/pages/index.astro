@@ -153,7 +153,7 @@ const displaySocials = socials
     .hero-description { animation-delay: 0.23s; }
     .hero-email { display: inline-block; animation-delay: 0.34s; }
     .hero-socials li { animation-delay: calc(0.4s + var(--social-index) * 0.07s); }
-    .home-hero[data-motion-paused] .hero-portrait__float { animation-play-state: paused; }
+    .home-hero[data-motion-paused] .hero-portrait__float { will-change: auto; animation-play-state: paused; }
     /* Keyboard focus must never wait for a delayed entrance to become visible. */
     .hero-identity:focus-within > *,
     .hero-socials:focus-within li { animation: none; }

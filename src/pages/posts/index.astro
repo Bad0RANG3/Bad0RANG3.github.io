@@ -3,14 +3,19 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostCard from '../../components/blog/PostCard.astro';
 import PageHeader from '../../components/ui/PageHeader.astro';
 import EmptyState from '../../components/ui/EmptyState.astro';
+import { ROUTES } from '../../config/routes';
 import { STAGGER } from '../../config/ui';
 import { getPublishedPosts } from '../../lib/content';
+import { getAllCategories } from '../../lib/taxonomy';
+import { withBase } from '../../lib/urls';
 
 const posts = await getPublishedPosts();
+const categories = await getAllCategories();
+const hasFeatured = posts.some((post) => post.data.featured);
 ---
 
-<BaseLayout title="文章" description="全部文章列表。">
-  <div class="site-frame page-shell">
+<BaseLayout title="文章" description="全部文章列表，支持按分类、精选与时间排序筛选。">
+  <div class="site-frame page-shell" data-posts-filter>
     <PageHeader
       label="Posts"
       title="文章"
@@ -19,13 +24,92 @@ const posts = await getPublishedPosts();
     {posts.length === 0 ? (
       <EmptyState message="还没有文章哦" />
     ) : (
-      <div class="grid gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {posts.map((post, i) => (
-          <div style={`--reveal-delay:${STAGGER.LIST_START + i * STAGGER.LIST_STEP}ms`}>
-            <PostCard post={post} headingTag="h2" />
+      <>
+        <div class="posts-toolbar reveal" role="region" aria-label="文章筛选与浏览">
+          <div class="posts-toolbar__filters">
+            <button type="button" class="chip-signal" data-filter-category="all" aria-pressed="true">全部</button>
+            {categories.map((category) => (
+              <button type="button" class="chip-signal" data-filter-category={category} aria-pressed="false">
+                {category}
+              </button>
+            ))}
+            {hasFeatured && (
+              <button type="button" class="chip-signal" data-filter-featured aria-pressed="false">精选</button>
+            )}
           </div>
-        ))}
-      </div>
+          <div class="posts-toolbar__meta">
+            <span class="posts-toolbar__count" data-posts-count>{posts.length} / {posts.length} 篇</span>
+            <div class="posts-toolbar__sort" role="group" aria-label="排序方式">
+              <button type="button" class="chip-signal" data-filter-sort="published" aria-pressed="true">最新发布</button>
+              <button type="button" class="chip-signal" data-filter-sort="updated" aria-pressed="false">最近更新</button>
+            </div>
+          </div>
+        </div>
+
+        <nav class="posts-taxonomy-links reveal" aria-label="内容索引">
+          <a href={withBase(ROUTES.CATEGORIES)} class="link-underline">分类索引</a>
+          <a href={withBase(ROUTES.TAGS)} class="link-underline">标签索引</a>
+          <a href={withBase(ROUTES.SERIES)} class="link-underline">文章系列</a>
+          <a href={withBase(ROUTES.ARCHIVE)} class="link-underline">年份归档</a>
+        </nav>
+
+        <div class="grid gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3" data-posts-grid>
+          {posts.map((post, i) => (
+            <div
+              data-post-item
+              data-category={post.data.category ?? ''}
+              data-featured={String(post.data.featured)}
+              data-published={String(post.data.date.valueOf())}
+              data-updated={String((post.data.updatedDate ?? post.data.date).valueOf())}
+              style={`--reveal-delay:${STAGGER.LIST_START + i * STAGGER.LIST_STEP}ms`}
+            >
+              <PostCard post={post} headingTag="h2" />
+            </div>
+          ))}
+        </div>
+        <div class="mt-8" data-posts-empty hidden>
+          <EmptyState message="当前筛选条件下没有文章。" />
+        </div>
+      </>
     )}
   </div>
 </BaseLayout>
+
+<script>
+  import '../../scripts/posts-filter';
+</script>
+
+<style>
+  .posts-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+    margin-bottom: 1rem;
+  }
+  .posts-toolbar__filters,
+  .posts-toolbar__meta,
+  .posts-toolbar__sort {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .posts-toolbar__meta {
+    gap: 0.65rem;
+  }
+  .posts-toolbar__count {
+    color: var(--fx-faint);
+    font-size: var(--type-meta);
+    font-variant-numeric: tabular-nums;
+  }
+  .posts-taxonomy-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.1rem;
+    margin-bottom: 1.5rem;
+    font-size: var(--type-meta);
+    font-weight: var(--weight-strong);
+  }
+</style>

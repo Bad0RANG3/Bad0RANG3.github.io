@@ -9,6 +9,8 @@
 // 价目表在构建期就已渲染好，所以关掉 JS 也看得到价格；这里只负责「数碟 → 账单」
 // 的算术与交互。
 import { formatMoney as money, regions, type SushiroRegion } from '../config/sushiro';
+import { SITE } from '../config/site';
+import { readJson, writeJson } from '../lib/storage';
 import { copyText } from '../lib/clipboard';
 
 interface RegionState {
@@ -46,11 +48,8 @@ const initSushi = () => {
   const regionButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-region]'));
   const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-panel]'));
   const regionName = root.querySelector<HTMLElement>('#sushi-region-name');
-  const status = root.querySelector<HTMLElement>('#sushi-status');
-  const copyButton = root.querySelector<HTMLButtonElement>('#sushi-copy');
-  const resetButton = root.querySelector<HTMLButtonElement>('#sushi-reset');
 
-  if (!regionButtons.length || !panels.length || !regionName || !status || !copyButton || !resetButton) return;
+  if (!regionButtons.length || !panels.length || !regionName) return;
 
   const byId = new Map(panels.map((panel) => [panel.dataset.panel ?? '', panel]));
   const states = new Map(regions.map((region) => [region.id, createState(region)]));
@@ -58,6 +57,75 @@ const initSushi = () => {
   let people = 1;
   let customSeq = 0;
   let statusTimer = 0;
+  let saveTimer = 0;
+  let hydrated = false;
+  let dirty = false;
+
+  // Restore saved counts so refreshing or switching apps mid-meal never wipes the bill.
+  const sanitizeCount = (value: unknown, max: number) => {
+    const n = Math.round(Number(value));
+    return Number.isFinite(n) && n >= 0 ? Math.min(max, n) : 0;
+  };
+  const parsed = readJson<{
+    activeId?: string;
+    people?: number;
+    states?: Record<string, Partial<RegionState>>;
+  } | null>(SITE.SUSHI_STORAGE_KEY, null);
+  if (parsed) {
+    if (typeof parsed.activeId === 'string' && regions.some((r) => r.id === parsed.activeId)) {
+      activeId = parsed.activeId;
+    }
+    const savedPeople = Math.round(Number(parsed.people));
+    if (Number.isFinite(savedPeople) && savedPeople >= 1) people = Math.min(99, savedPeople);
+    if (parsed.states && typeof parsed.states === 'object') {
+      for (const region of regions) {
+        const saved = parsed.states[region.id];
+        if (!saved || typeof saved !== 'object') continue;
+        const next = createState(region);
+        if (saved.plates && typeof saved.plates === 'object') {
+          for (const tier of region.tiers) {
+            next.plates[tier.id] = sanitizeCount((saved.plates as Record<string, unknown>)[tier.id], 999);
+          }
+        }
+        if (saved.extras && typeof saved.extras === 'object') {
+          for (const item of region.extras) {
+            next.extras[item.id] = sanitizeCount((saved.extras as Record<string, unknown>)[item.id], 999);
+          }
+        }
+        if (Array.isArray(saved.custom)) {
+          next.custom = saved.custom
+            .filter((entry): entry is { id: number; name: string; amount: number } => (
+              Boolean(entry) && typeof entry.name === 'string' && Number.isFinite(Number(entry.amount)) && Number(entry.amount) > 0
+            ))
+            .slice(0, 50)
+            .map((entry) => {
+              customSeq += 1;
+              return { id: customSeq, name: entry.name.slice(0, 24), amount: Number(entry.amount) };
+            });
+        }
+        if (typeof saved.taxMode === 'string' && region.tax.options.some((opt) => opt.id === saved.taxMode)) {
+          next.taxMode = saved.taxMode;
+        }
+        if (typeof saved.band === 'string' && region.bands?.some((b) => b.id === saved.band)) {
+          next.band = saved.band;
+        }
+        if (typeof saved.serviceOn === 'boolean') next.serviceOn = saved.serviceOn;
+        states.set(region.id, next);
+      }
+    }
+  }
+
+  const flushPersist = () => {
+    const snapshot: Record<string, RegionState> = {};
+    for (const [id, st] of states.entries()) snapshot[id] = st;
+    writeJson(SITE.SUSHI_STORAGE_KEY, { activeId, people, states: snapshot });
+  };
+
+  const persist = () => {
+    dirty = true;
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(flushPersist, 180);
+  };
 
   const activeRegion = () => regions.find((region) => region.id === activeId) ?? regions[0];
   const stateOf = (region: SushiroRegion) => states.get(region.id) ?? createState(region);
@@ -67,10 +135,20 @@ const initSushi = () => {
     region.service?.label ?? `服務費 ${Math.round(serviceRateOf(region) * 100)}%`;
 
   const setStatus = (message: string, tone: 'ok' | 'error' = 'ok') => {
-    status.textContent = message;
-    status.dataset.tone = tone;
+    const activeStatus = byId.get(activeId)?.querySelector<HTMLElement>('[data-status]');
+    if (activeStatus) {
+      activeStatus.textContent = message;
+      activeStatus.dataset.tone = tone;
+    }
     window.clearTimeout(statusTimer);
-    if (message) statusTimer = window.setTimeout(() => { status.textContent = ''; }, 2600);
+    if (message) {
+      statusTimer = window.setTimeout(() => {
+        panels.forEach((panel) => {
+          const node = panel.querySelector<HTMLElement>('[data-status]');
+          if (node) node.textContent = '';
+        });
+      }, 2600);
+    }
   };
 
   /**
@@ -267,9 +345,10 @@ const initSushi = () => {
       }
     }
 
-    const peopleInput = root.querySelector<HTMLInputElement>('#sushi-people');
+    const peopleInput = panel.querySelector<HTMLInputElement>('[data-people-input]');
     if (peopleInput) peopleInput.value = String(people);
     regionName.textContent = `${region.flag} ${region.nativeName} · ${region.currency.code}`;
+    if (hydrated) persist();
   };
 
   const renderActive = () => renderRegion(activeRegion());
@@ -335,7 +414,7 @@ const initSushi = () => {
     panel.addEventListener('input', (event) => {
       const input = event.target as HTMLInputElement | null;
       if (!input) return;
-      if (input.id === 'sushi-people') {
+      if (input.hasAttribute('data-people-input')) {
         people = Math.min(99, Math.max(1, Math.round(Number(input.value || 1)) || 1));
         renderActive();
         return;
@@ -359,7 +438,7 @@ const initSushi = () => {
         store(input, value);
         input.value = String(value);
         renderRegion(region);
-      } else if (input.id === 'sushi-people') {
+      } else if (input.hasAttribute('data-people-input')) {
         input.value = String(people);
       }
     });
@@ -385,54 +464,66 @@ const initSushi = () => {
     });
   });
 
-  root.querySelector<HTMLElement>('#sushi-people-row')?.addEventListener('click', (event) => {
-    const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-step-people]');
-    if (!button) return;
-    people = Math.min(99, Math.max(1, people + Number(button.dataset.stepPeople ?? 0)));
-    renderActive();
-  });
+  // Delegated across all five region panels so HK/TW/KR/CN buttons stay live.
+  root.addEventListener('click', async (event) => {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
 
-  copyButton.addEventListener('click', async () => {
-    const region = activeRegion();
-    const state = stateOf(region);
-    const result = compute(region, state);
-    const band = region.bands?.find((item) => item.id === state.band);
-    const text = [
-      `寿司郎计算器 · ${region.name}（${region.nativeName}）`,
-      '———————————————',
-      ...result.plateLines.filter((line) => line.count > 0).map((line) => `${line.label} ${money(region, line.unit)} × ${line.count} = ${money(region, line.amount)}`),
-      ...result.extraLines.filter((line) => line.count > 0).map((line) => `${line.label} ${money(region, line.unit)} × ${line.count} = ${money(region, line.amount)}`),
-      ...result.customLines.map((line) => `${line.label} = ${money(region, line.amount)}`),
-      '———————————————',
-      `小计 ${money(region, result.subtotal)}`,
-      result.service > 0 ? `${serviceLabelOf(region)} ${money(region, result.service)}` : '',
-      result.tax > 0 ? `${region.tax.mode === 'excluded' ? result.option.label : `其中含${result.option.label}`} ${money(region, result.tax)}` : '',
-      `总计 ${money(region, result.total)}`,
-      `共 ${result.plates} 碟 · ${people} 人 · 人均 ${money(region, result.total / people)}`,
-      band && band.offset !== 0 ? `（按${band.name}价格带估算）` : '',
-      '',
-      `价格数据更新于 ${region.updated}，仅供参考。`,
-    ].filter(Boolean).join('\n');
-
-    // 剪贴板回退统一在 `lib/clipboard`：这里不再自己拼 textarea，
-    // 也就不会再触发 `document.execCommand` 的弃用诊断。
-    setStatus((await copyText(text)) ? '账单已复制到剪贴板' : '复制失败，请长按选择文本');
-  });
-
-  resetButton.addEventListener('click', () => {
-    const region = activeRegion();
-    states.set(region.id, createState(region));
-    people = 1;
-    const panel = byId.get(region.id);
-    if (panel) {
-      syncPanel(region, panel);
-      renderCustomList(region, panel);
+    const stepPeople = target.closest<HTMLButtonElement>('[data-step-people]');
+    if (stepPeople) {
+      people = Math.min(99, Math.max(1, people + Number(stepPeople.dataset.stepPeople ?? 0)));
+      renderActive();
+      return;
     }
-    renderRegion(region);
-    setStatus('已清空当前地区');
+
+    if (target.closest('[data-copy]')) {
+      const region = activeRegion();
+      const state = stateOf(region);
+      const result = compute(region, state);
+      const band = region.bands?.find((item) => item.id === state.band);
+      const text = [
+        `寿司郎计算器 · ${region.name}（${region.nativeName}）`,
+        '———————————————',
+        ...result.plateLines.filter((line) => line.count > 0).map((line) => `${line.label} ${money(region, line.unit)} × ${line.count} = ${money(region, line.amount)}`),
+        ...result.extraLines.filter((line) => line.count > 0).map((line) => `${line.label} ${money(region, line.unit)} × ${line.count} = ${money(region, line.amount)}`),
+        ...result.customLines.map((line) => `${line.label} = ${money(region, line.amount)}`),
+        '———————————————',
+        `小计 ${money(region, result.subtotal)}`,
+        result.service > 0 ? `${serviceLabelOf(region)} ${money(region, result.service)}` : '',
+        result.tax > 0 ? `${region.tax.mode === 'excluded' ? result.option.label : `其中含${result.option.label}`} ${money(region, result.tax)}` : '',
+        `总计 ${money(region, result.total)}`,
+        `共 ${result.plates} 碟 · ${people} 人 · 人均 ${money(region, result.total / people)}`,
+        band && band.offset !== 0 ? `（按${band.name}价格带估算）` : '',
+        '',
+        `价格数据更新于 ${region.updated}，仅供参考。`,
+      ].filter(Boolean).join('\n');
+
+      setStatus((await copyText(text)) ? '账单已复制到剪贴板' : '复制失败，请长按选择文本');
+      return;
+    }
+
+    if (target.closest('[data-reset]')) {
+      const region = activeRegion();
+      states.set(region.id, createState(region));
+      people = 1;
+      const panel = byId.get(region.id);
+      if (panel) {
+        syncPanel(region, panel);
+        renderCustomList(region, panel);
+      }
+      renderRegion(region);
+      setStatus('已清空当前地区');
+    }
   });
+
+  document.addEventListener('astro:before-swap', () => {
+    window.clearTimeout(saveTimer);
+    if (!dirty) return;
+    flushPersist();
+  }, { once: true });
 
   selectRegion(activeId);
+  hydrated = true;
 };
 
 document.addEventListener('astro:page-load', initSushi);

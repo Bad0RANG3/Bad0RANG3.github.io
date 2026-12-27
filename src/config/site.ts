@@ -1,16 +1,33 @@
+import { formatSeconds } from '../lib/format';
 import { ROUTES } from './routes';
 
 const musicApiBase = (import.meta.env.PUBLIC_NCM_API_BASE ?? '').replace(/\/+$/, '');
-const formatMusicDuration = (seconds: number) => {
-  const roundedSeconds = Math.max(0, Math.round(seconds));
-  return `${Math.floor(roundedSeconds / 60)}:${String(roundedSeconds % 60).padStart(2, '0')}`;
-};
+const STORAGE_PREFIX = 'b0';
 
 export const siteConfig = {
   title: "Bad0RANG3's Studio",
-  description: 'Bad0RANG3 的个人博客，记录软件推荐、CS2、Minecraft、开发工具、项目实践与日常思考。',
+  description: 'Bad0RANG3 的个人博客，记录 Linux 折腾、逆向与协议分析、软件清单、在线小工具与音乐随笔。',
   siteUrl: 'https://bad0rang3.xyz',
   ogImage: '/HP.webp',
+  /** Toggle optional visual/interactive modules when reusing this site as a template. */
+  features: {
+    atmosphere: true,
+    musicIsland: true,
+    mascot: true,
+    search: true,
+    comments: true,
+  },
+  mascot: {
+    src: '/mascot/chibi-girl.webp',
+    widths: [176, 352] as const,
+    sizes: '11rem',
+  },
+  /** Categories rendered with the wider documentation layout. */
+  wideCategories: ['资源清单'] as readonly string[],
+  license: {
+    name: 'CC BY-NC-SA 4.0',
+    url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+  },
   giscus: {
     repo: 'Bad0RANG3/Bad0RANG3.github.io',
     repoId: 'R_kgDORyk8Fg',
@@ -27,12 +44,12 @@ export const siteConfig = {
     { href: ROUTES.POSTS, label: '文章' },
     { href: ROUTES.THOUGHTS, label: '碎碎念' },
     { href: ROUTES.PROJECTS, label: '项目' },
-    { href: ROUTES.CABINET, label: '手办柜' },
     { href: ROUTES.TOOLS, label: '工具' },
     { href: ROUTES.ARCHIVE, label: '归档' },
     { href: ROUTES.ABOUT, label: '关于' },
   ],
   secondaryNavigation: [
+    { href: ROUTES.CATEGORIES, label: '分类' },
     { href: ROUTES.TAGS, label: '标签' },
     { href: ROUTES.SERIES, label: '系列' },
     { href: ROUTES.EXPLORE, label: '探索' },
@@ -54,11 +71,9 @@ export const siteConfig = {
     artist: 'Synthion',
     album: 'aquamarine',
     durationSeconds: 311.43,
-    durationLabel: formatMusicDuration(311.43),
-    // Stream the 160 kbps copy on demand (5.9 MiB instead of 68.9 MiB).
-    // The original remains available as a decoder fallback, never a network retry.
+    durationLabel: formatSeconds(311.43, 'round'),
+    // Stream the 160 kbps MP3 copy on demand (~5.9 MiB).
     audio: '/media/deep-sea-adventure.mp3',
-    audioFallback: '/media/deep-sea-adventure.flac',
     lyrics: '/media/deep-sea-adventure.lrc',
     cover: '/media/deep-sea-adventure-cover.webp',
     officialUrl: 'https://music.163.com/song?id=3453326488',
@@ -70,14 +85,10 @@ export const siteConfig = {
     profileUrl: 'https://github.com/Bad0RANG3',
   },
   about: {
-    greeting: 'Hi, there!',
-    subtitle: '欢迎和我交朋友 ^-^',
-    currentStatus: `#include <iostream>
-int main() {
+    currentStatus: `fun main() {
     while (true) {
-        std::cout << "我喜欢你" << std::endl;
+        println("我喜欢你")
     }
-    return 0;
 }`,
     techStack: [
       { name: 'TypeScript', url: 'https://www.typescriptlang.org/' },
@@ -104,16 +115,21 @@ int main() {
 /** Document-level metadata consumed by layouts and the web manifest. */
 export const SITE = {
   LANG: 'zh-CN',
-  LOCALE: 'zh-CN',
+  LOCALE: 'zh_CN',
   THEME: 'paper',
   THEME_DARK: 'paper-dark',
   THEME_COLOR: '#ffffff',
   THEME_COLOR_DARK: '#070912',
-  THEME_STORAGE_KEY: 'b0-theme',
+  STORAGE_PREFIX,
+  THEME_EVENT: `${STORAGE_PREFIX}-theme-change`,
+  THEME_STORAGE_KEY: `${STORAGE_PREFIX}-theme`,
   /** Written by article pages, read by series pages. */
-  READING_HISTORY_STORAGE_KEY: 'b0-reading-history',
+  READING_HISTORY_STORAGE_KEY: `${STORAGE_PREFIX}-reading-history`,
   /** Written by the article bookmark button, read by the explore page. */
-  BOOKMARKS_STORAGE_KEY: 'b0-bookmarks',
+  BOOKMARKS_STORAGE_KEY: `${STORAGE_PREFIX}-bookmarks`,
+  PLAYER_VOLUME_STORAGE_KEY: `${STORAGE_PREFIX}-player-volume`,
+  PLAYER_MUTED_STORAGE_KEY: `${STORAGE_PREFIX}-player-muted`,
+  SUSHI_STORAGE_KEY: `${STORAGE_PREFIX}-sushi-state`,
 } as const;
 
 /**

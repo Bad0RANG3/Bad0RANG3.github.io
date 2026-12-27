@@ -3,9 +3,11 @@ import '../styles/prose.css';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHeader from '../components/ui/PageHeader.astro';
 import EmptyState from '../components/ui/EmptyState.astro';
-import { thoughtAnchor } from '../config/routes';
+import { siteConfig } from '../config/site';
+import { ROUTES, thoughtAnchor } from '../config/routes';
 import { getThoughts } from '../lib/content';
 import { formatDate } from '../lib/date';
+import { withBase } from '../lib/urls';
 
 const thoughts = await getThoughts();
 const rendered = await Promise.all(
@@ -16,9 +18,16 @@ const rendered = await Promise.all(
 );
 ---
 
-<BaseLayout title="碎碎念" description="随手记录的想法、吐槽和日常。">
+<BaseLayout
+  title="碎碎念"
+  description="随手记录的想法、吐槽和日常。"
+  alternateFeeds={[{ title: `${siteConfig.title} · 碎碎念 RSS`, href: ROUTES.THOUGHTS_RSS }]}
+>
   <div class="site-frame page-shell">
     <PageHeader label="Thoughts" title="碎碎念" />
+    <div class="mx-auto mb-6 flex max-w-3xl justify-end">
+      <a href={withBase(ROUTES.THOUGHTS_RSS)} class="link-underline text-xs font-bold">订阅碎碎念 RSS →</a>
+    </div>
 
     {rendered.length === 0 ? (
       <EmptyState message="还没有碎碎念哦" />

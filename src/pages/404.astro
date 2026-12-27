@@ -1,14 +1,22 @@
 ---
+import { siteConfig } from '../config/site';
+import { ROUTES } from '../config/routes';
 import { withBase } from '../lib/urls';
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 <BaseLayout title="页面未找到" description="你访问的页面不存在。" noindex>
   <div class="flex min-h-[65vh] items-center justify-center px-4">
-    <div class="hard-card w-full max-w-lg rounded-[2rem] p-10 text-center">
+    <div class="hard-card w-full max-w-lg p-10 text-center">
       <p class="eyebrow eyebrow-latin justify-center">404</p>
       <h1 class="display-title mt-4 text-5xl sm:text-6xl">页面不见了</h1>
       <p class="mt-4 text-base-content/80">你访问的内容可能已经移动，或者链接本身有误。</p>
-      <a href={withBase('/')} class="btn-brutal mt-8">返回首页</a>
+      <div class="mt-8 flex flex-wrap justify-center gap-3">
+        <a href={withBase(ROUTES.HOME)} class="btn-brutal">返回首页</a>
+        <a href={withBase(ROUTES.POSTS)} class="btn-brutal-outline">浏览文章</a>
+        {siteConfig.features.search && (
+          <button type="button" class="btn-brutal-outline" data-open-search>搜索站内内容</button>
+        )}
+      </div>
     </div>
   </div>
 </BaseLayout>

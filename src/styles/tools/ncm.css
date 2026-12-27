@@ -7,33 +7,6 @@
 .ncm-intro {
   display: grid;
   gap: 1.25rem;
-  border-color: rgba(var(--rgb-primary), 0.18);
-  background: linear-gradient(135deg, rgba(var(--rgb-primary), 0.08), rgba(var(--rgb-base-100), 0.92) 56%);
-}
-.ncm-eyebrow {
-  margin: 0;
-  /* The full-strength accent, not an 84% wash of it: the wash measured 3.73:1 on
-   the light theme's white panel, where 4.5:1 is the floor for 12px text. */
-  color: var(--fx-accent-soft);
-  font-size: var(--type-meta);
-  font-weight: var(--weight-display);
-  letter-spacing: var(--tracking-body);
-  text-transform: uppercase;
-}
-.ncm-title,
-.ncm-section-title {
-  margin: .35rem 0 0;
-  color: rgba(var(--rgb-base-content), 0.94);
-  font-weight: var(--weight-display);
-  letter-spacing: var(--tracking-body);
-}
-.ncm-title { font-size: clamp(1.35rem, 3vw, 2rem); }
-.ncm-section-title { font-size: var(--type-lead); }
-.ncm-copy {
-  max-width: 700px;
-  margin: .8rem 0 0;
-  color: rgba(var(--rgb-base-content), 0.7);
-  line-height: 1.8;
 }
 .ncm-copy code {
   border: 1px solid rgba(var(--rgb-base-content), 0.12);
@@ -79,10 +52,10 @@
   border: 2px dashed rgba(var(--rgb-primary), 0.32);
   border-radius: 1.35rem;
   background: linear-gradient(180deg, rgba(var(--rgb-base-200), 0.62), rgba(var(--rgb-base-100), 0.5));
-  color: rgba(var(--rgb-base-content), 0.68);
+  color: rgba(var(--rgb-base-content), 0.7);
   cursor: pointer;
   text-align: center;
-  transition: border-color .2s, background .2s, transform .2s;
+  transition: border-color .2s, background-color .2s, transform .2s;
 }
 .ncm-dropzone:hover,
 .ncm-dropzone:focus-visible,
@@ -91,6 +64,11 @@
   background: rgba(var(--rgb-primary), 0.08);
   outline: none;
   transform: translateY(-2px);
+}
+.ncm-dropzone[data-busy="true"] {
+  cursor: progress;
+  opacity: 0.65;
+  transform: none;
 }
 .ncm-drop-icon {
   display: grid;
@@ -193,8 +171,6 @@
 .ncm-download-button:hover { background: rgba(var(--rgb-primary), 0.2); }
 .ncm-result-error { grid-template-columns: 1fr; border-color: rgba(var(--rgb-error), 0.25); }
 .ncm-result-error h3 { color: var(--color-error); }
-.ncm-back-link { width: fit-content; margin: .25rem auto 0; color: rgba(var(--rgb-base-content), 0.7); font-size: var(--type-small); font-weight: var(--weight-display); text-decoration: none; }
-.ncm-back-link:hover { color: var(--color-primary); }
 @media (max-width: 720px) {
   .ncm-section-head,
   .ncm-options { align-items: flex-start; flex-direction: column; }

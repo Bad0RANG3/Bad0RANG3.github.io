@@ -1,7 +1,8 @@
 ---
 import '../../styles/prose.css';
 import '../../styles/article.css';
-import { withBase, withBaseSrcSet } from '../../lib/urls';
+import { withBase, withBaseSrcSet, siteUrl } from '../../lib/urls';
+import { siteConfig } from '../../config/site';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostMeta from '../../components/blog/PostMeta.astro';
 import TagList from '../../components/blog/TagList.astro';
@@ -11,7 +12,7 @@ import Comments from '../../components/blog/Comments.astro';
 import PostCard from '../../components/blog/PostCard.astro';
 import Icon from '../../components/icons/Icon.astro';
 import { STAGGER } from '../../config/ui';
-import { ROUTES, postPath, seriesPath } from '../../config/routes';
+import { ROUTES, categoryPath, postPath, seriesPath } from '../../config/routes';
 import { getPublishedPosts, getPostReadingMinutes, getPostWordCount } from '../../lib/content';
 import { formatDate } from '../../lib/date';
 import { getPublicImageSize, imageSrcSet } from '../../lib/images';
@@ -76,10 +77,12 @@ const seriesNext = seriesIndex >= 0 ? seriesPosts[seriesIndex + 1] : undefined;
   articleSection={post.data.category}
   keywords={post.data.tags}
   ogImageAlt={post.data.coverAlt}
+  prevUrl={previous ? postPath(previous.slug) : undefined}
+  nextUrl={next ? postPath(next.slug) : undefined}
   preloadImage={post.data.cover ? { href: withBase(post.data.cover), srcset: coverSrcSet, sizes: '(max-width: 768px) 100vw, 48rem' } : undefined}
   breadcrumbs={[
-    { name: '首页', path: '/' },
-    { name: '文章', path: '/posts/' },
+    { name: '首页', path: ROUTES.HOME },
+    { name: '文章', path: `${ROUTES.POSTS}/` },
     { name: post.data.title, path: postPath(post.slug) },
   ]}
 >
@@ -90,7 +93,7 @@ const seriesNext = seriesIndex >= 0 ? seriesPosts[seriesIndex + 1] : undefined;
     class:list={[
       'site-frame page-shell article-page',
       headings.length > 0 && 'has-outline',
-      post.data.category === '资源清单' && 'is-wide-doc',
+      post.data.category && siteConfig.wideCategories.includes(post.data.category) && 'is-wide-doc',
     ]}
   >
     <header class="article-header">
@@ -102,7 +105,7 @@ const seriesNext = seriesIndex >= 0 ? seriesPosts[seriesIndex + 1] : undefined;
         {post.data.category && (
           <>
             <span class="article-kicker__sep" aria-hidden="true">/</span>
-            <span class="article-category">{post.data.category}</span>
+            <a href={withBase(categoryPath(post.data.category))} class="article-category">{post.data.category}</a>
           </>
         )}
         {post.data.series && (
@@ -287,6 +290,18 @@ const seriesNext = seriesIndex >= 0 ? seriesPosts[seriesIndex + 1] : undefined;
           <div class="grid gap-5 md:grid-cols-3">{related.map((item) => <PostCard post={item} />)}</div>
         </section>
       )}
+
+      <aside class="article-license not-prose" aria-label="版权与勘误">
+        <p class="article-license__title">{post.data.title}</p>
+        <p class="article-license__meta">
+          <span>作者：{siteConfig.author.name}</span>
+          <span aria-hidden="true">·</span>
+          <span>协议：<a href={siteConfig.license.url} target="_blank" rel="noopener noreferrer license">{siteConfig.license.name}</a></span>
+          <span aria-hidden="true">·</span>
+          <a href={`mailto:${siteConfig.author.email}?subject=${encodeURIComponent(`勘误 / 反馈：${post.data.title}`)}`}>勘误或反馈 →</a>
+        </p>
+        <p class="article-license__url">{siteUrl(postPath(post.slug))}</p>
+      </aside>
 
       <div class="article-comments"><Comments /></div>
     </div>

@@ -1,0 +1,25 @@
+---
+import TaxonomyIndex from '../../components/blog/TaxonomyIndex.astro';
+import { formatDate } from '../../lib/date';
+import { getCategoryGroups } from '../../lib/taxonomy';
+import { categoryPath } from '../../config/routes';
+
+const groups = await getCategoryGroups();
+const items = groups.map((group) => ({
+  href: categoryPath(group.name),
+  title: group.name,
+  description: group.posts[0].data.title,
+  meta: `${group.posts.length} 篇 · 更新 ${formatDate(group.posts[0].data.updatedDate ?? group.posts[0].data.date)}`,
+  tone: 'teal' as const,
+}));
+---
+
+<TaxonomyIndex
+  pageTitle="分类"
+  pageDescription="按文章分类浏览全部内容。"
+  label="Categories"
+  heading="分类"
+  emptyMessage="还没有分类。"
+  items={items}
+  staggerStep={50}
+/>

@@ -1,3 +1,4 @@
+import { SITE } from '../config/site';
 import { isConstrainedConnection } from '../lib/network';
 
 const initComments = () => {
@@ -63,9 +64,9 @@ const initComments = () => {
       globalThis.setTimeout(load, 1500);
     }
 
-    if (!window.__b0GiscusThemeBound) {
-      window.__b0GiscusThemeBound = true;
-      window.addEventListener('b0-theme-change', (event) => {
+    if (!window.__siteGiscusThemeBound) {
+      window.__siteGiscusThemeBound = true;
+      window.addEventListener(SITE.THEME_EVENT, (event) => {
         const activeRoot = document.querySelector<HTMLElement>('[data-comments]');
         const darkTheme = activeRoot?.dataset.themeDark || 'dark';
         const theme = (event as CustomEvent).detail?.theme === darkTheme ? 'dark' : 'light';
@@ -77,7 +78,7 @@ const initComments = () => {
 };
 
 declare global {
-  interface Window { __b0GiscusThemeBound?: boolean; }
+  interface Window { __siteGiscusThemeBound?: boolean; }
 }
 
 document.addEventListener('astro:page-load', initComments);

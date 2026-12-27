@@ -1,11 +1,11 @@
 /**
  * Browser-compatibility gate for the built site.
  *
- * The site targets Tailwind v4's own baseline:
- *   Chrome/Edge 111 · Firefox 128 · Safari 16.4
- * (the same numbers astro.config.mjs hands to lightningcss, which is where the
- * vendor prefixes come from). Anything the built CSS or JS needs beyond that
- * baseline is either a bug or a documented, deliberate exception.
+ * The site targets the baseline configured in `astro.config.mjs`:
+ *   Chrome 64 · Edge 79 · Firefox 63 · Safari 12 (iOS 12+)
+ * (the same numbers handed to LightningCSS, which lowers modern syntax and emits
+ * vendor prefixes). Anything the built CSS or JS needs beyond that baseline is
+ * either a bug or a documented graceful degradation.
  *
  * Feature versions below come from @mdn/browser-compat-data (checked 2026-10-30)
  * and are inlined on purpose: pulling the whole BCD package in as a dependency

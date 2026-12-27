@@ -10,6 +10,8 @@ tags:
 category: 随笔
 featured: true
 draft: false
+series: Synthion
+seriesOrder: 1
 verifiedDate: 2026-06-19
 difficulty: 入门
 audience: 喜欢音乐、成长与个人随笔的读者

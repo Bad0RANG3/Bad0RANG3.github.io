@@ -2,7 +2,8 @@
    寿司郎计算器（/tools/sushi）
 
    工具页私有样式，遵循 ARCHITECTURE.md §6：字号一律取 theme.css 的
-   `--type-*` 刻度，颜色取主题 token，半透明色统一用 color-mix()。
+   `--type-*` 刻度，颜色取主题 token，半透明色统一用 `rgba(var(--rgb-*), a)`
+   以兼容 Chrome 64 / Safari 12。
    这里唯一"写死"的颜色是碟子色卡（`.sushi-plate-dot`）：那是数据本身
    （各家门店用碟子颜色区分类别），不是主题的一部分，所以随地区配置一起
    声明在 src/config/sushiro.ts，而不是塞进 theme.css。
@@ -15,42 +16,9 @@
   margin-inline: auto;
 }
 
-/* 面板与账单行靠 `hidden` 切换，但下面这些规则都带 `display: grid/flex`，
-   单靠 UA 的 `[hidden] { display: none }` 会被类选择器盖掉（同权重比顺序也算，
-   但类选择器权重更高）。所以显式声明一次。 */
-.sushi-shell [hidden] { display: none !important; }
-
-/* ---------- 顶部说明 ---------- */
-.sushi-intro {
-  border-color: rgba(var(--rgb-primary), 0.18) !important;
-  background: linear-gradient(135deg, rgba(var(--rgb-primary), 0.08), rgba(var(--rgb-base-100), 0.92) 56%) !important;
-}
-
-.sushi-eyebrow {
-  margin: 0;
-  color: var(--fx-accent-soft);
-  font-size: var(--type-meta);
-  font-weight: var(--weight-display);
-  letter-spacing: var(--tracking-body);
-  text-transform: uppercase;
-}
-
-.sushi-title,
-.sushi-section-title {
-  margin: .35rem 0 0;
-  color: rgba(var(--rgb-base-content), 0.94);
-  font-weight: var(--weight-display);
-  letter-spacing: var(--tracking-body);
-}
-
-.sushi-title { font-size: clamp(1.35rem, 3vw, 2rem); }
-.sushi-section-title { font-size: var(--type-lead); }
-
 .sushi-copy {
   max-width: 720px;
-  margin: .8rem 0 0;
   color: rgba(var(--rgb-base-content), 0.8);
-  line-height: 1.8;
 }
 
 /* ---------- 地区选择 ---------- */
@@ -485,18 +453,6 @@
 
 .sushi-unlisted p { margin: 0; }
 .sushi-unlisted strong { color: rgba(var(--rgb-base-content), 0.88); }
-
-.sushi-back-link {
-  display: block;
-  width: fit-content;
-  margin: .25rem auto 0;
-  color: rgba(var(--rgb-base-content), 0.7);
-  font-size: var(--type-small);
-  font-weight: var(--weight-display);
-  text-decoration: none;
-}
-
-.sushi-back-link:hover { color: var(--color-primary); }
 
 /* ---------- 窄屏 ---------- */
 @media (max-width: 960px) {

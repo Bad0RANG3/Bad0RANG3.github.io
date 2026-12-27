@@ -2,11 +2,11 @@
    Page requests (full navigations AND Astro's ClientRouter fetches) are
    network-first with revalidation, so a swap never pulls stale HTML that points
    at a previous CSS build. Cached pages have a bounded network wait; immutable
-   bundles/fonts/GLB models use cache-first, other subresources revalidate, and
+   bundles/fonts use cache-first, other subresources revalidate, and
    Range requests (the player's audio seeks) bypass the cache entirely. */
 const scopeUrl = new URL(self.registration.scope);
 const CACHE_PREFIX = `b0-static:${scopeUrl.pathname}:`;
-const CACHE_VERSION = `${CACHE_PREFIX}v11`;
+const CACHE_VERSION = `${CACHE_PREFIX}v13`;
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const scopedPath = (path = '') => new URL(path.replace(/^\/+/, ''), scopeUrl).pathname;
@@ -60,8 +60,7 @@ self.addEventListener('activate', (event) => {
 
 const isCacheableResponse = (response) => response && response.ok && response.type === 'basic';
 const isImmutablePath = (pathname) => pathname.startsWith(ASTRO_PREFIX)
-  || pathname.startsWith(FONTS_PREFIX)
-  || pathname.endsWith('.glb');
+  || pathname.startsWith(FONTS_PREFIX);
 
 /**
  * A page request is a real navigation OR Astro's ClientRouter fetch. The latter

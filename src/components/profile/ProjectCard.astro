@@ -8,12 +8,18 @@ interface Props {
 }
 
 const { project, headingTag = 'h3' } = Astro.props;
+const label = /^https?:\/\/github\.com\//i.test(project.href)
+  ? 'GitHub'
+  : /^https?:\/\//i.test(project.href)
+    ? '外部链接'
+    : '站内文章';
 ---
 
 <ContentCard
   href={project.href}
   title={project.name}
   description={project.summary}
+  label={label}
   tone={project.tone}
   headingTag={headingTag}
 />

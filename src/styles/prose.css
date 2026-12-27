@@ -239,7 +239,7 @@
   margin: 0 auto;
   border: 1px solid var(--line);
   border-radius: 0.65rem;
-  background: #0b0e17;
+  background: var(--code-block-bg);
   box-shadow: 0 10px 28px -18px var(--fx-shadow);
 }
 .prose .post-figure :where(figcaption) { margin-top: 0.7rem; }
@@ -578,5 +578,120 @@
   }
   .prose .table-wrapper:not([data-responsive='cards']) :where(th, td) {
     padding: 0.62em 0.72em;
+  }
+}
+
+/* -----------------------------------------------------------------
+   Heading permalink anchors (injected by `src/scripts/article-code.ts`)
+   ----------------------------------------------------------------- */
+.prose .heading-anchor {
+  display: inline-block;
+  margin-left: 0.45em;
+  color: var(--fx-faint);
+  font-family: var(--md-mono);
+  font-size: 0.78em;
+  font-weight: var(--weight-body);
+  text-decoration: none;
+  opacity: 0;
+  vertical-align: baseline;
+  transition: opacity 0.18s var(--ease), color 0.18s var(--ease);
+}
+.prose .heading-anchor::before { content: '#'; }
+.prose .heading-anchor.is-copied { opacity: 1; color: var(--color-success); }
+.prose .heading-anchor.is-copied::before { content: '✓'; }
+.prose :where(h2, h3, h4):hover .heading-anchor,
+.prose :where(h2, h3, h4):focus-within .heading-anchor,
+.prose .heading-anchor:focus-visible { opacity: 1; }
+.prose .heading-anchor:hover { color: var(--fx-accent); }
+@media (hover: none) {
+  .prose .heading-anchor { opacity: 0.45; }
+}
+
+/* -----------------------------------------------------------------
+   Callout / admonition blocks (`:::note`, `:::tip`, `:::important`,
+   `:::warning`, `:::caution`)
+   ----------------------------------------------------------------- */
+.prose .callout {
+  --callout-color: var(--color-primary);
+  --callout-rgb: var(--rgb-primary);
+  margin: 1.5em 0;
+  border: 1px solid rgba(var(--callout-rgb), 0.28);
+  border-left: 3px solid var(--callout-color);
+  border-radius: 0.7rem;
+  padding: 0.85rem 1.05rem;
+  background: rgba(var(--callout-rgb), 0.06);
+}
+.prose .callout--tip {
+  --callout-color: var(--color-success);
+  --callout-rgb: var(--rgb-success);
+}
+.prose .callout--important {
+  --callout-color: var(--accent-secondary);
+  --callout-rgb: var(--rgb-accent-primary);
+}
+.prose .callout--warning {
+  --callout-color: var(--color-warning);
+  --callout-rgb: var(--rgb-warning);
+}
+.prose .callout--caution {
+  --callout-color: var(--color-error);
+  --callout-rgb: var(--rgb-error);
+}
+.prose .callout__title {
+  margin: 0 0 0.4rem;
+  color: var(--callout-color);
+  font-size: var(--type-small);
+  font-weight: var(--weight-strong);
+  line-height: 1.4;
+}
+.prose .callout__body > :first-child { margin-top: 0; }
+.prose .callout__body > :last-child { margin-bottom: 0; }
+
+/* -----------------------------------------------------------------
+   Footnotes (GFM)
+   ----------------------------------------------------------------- */
+.prose .footnotes {
+  margin-top: 2.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+  color: var(--fx-muted);
+  font-size: var(--type-small);
+  line-height: 1.65;
+}
+.prose .footnotes ol { padding-left: 1.35rem; }
+.prose .footnotes li:target {
+  border-radius: 0.35rem;
+  background: rgba(var(--rgb-fx-accent), 0.08);
+  padding-inline: 0.3rem;
+}
+.prose [data-footnote-backref] {
+  margin-left: 0.3rem;
+  text-decoration: none;
+}
+
+@media print {
+  .prose {
+    color: #111111 !important;
+    font-size: 10.5pt !important;
+    line-height: 1.6 !important;
+  }
+  .prose :where(h1, h2, h3, h4, h5, h6) {
+    color: #111111 !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .prose :where(pre, blockquote, figure, .callout, .table-wrapper tr) {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .prose :where(pre) {
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+  }
+  .prose :where(a[href^="http"])::after {
+    content: " (" attr(href) ")";
+    color: #555555;
+    font-size: 0.85em;
+    word-break: break-all;
   }
 }

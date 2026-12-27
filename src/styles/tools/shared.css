@@ -1,0 +1,44 @@
+/* Shared primitives for standalone browser tools (/tools/*). */
+.tool-intro {
+  border-color: rgba(var(--rgb-primary), 0.18);
+  background: linear-gradient(135deg, rgba(var(--rgb-primary), 0.08), rgba(var(--rgb-base-100), 0.92) 56%);
+}
+
+.tool-eyebrow {
+  margin: 0;
+  color: var(--fx-accent-soft);
+  font-size: var(--type-meta);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-body);
+  text-transform: uppercase;
+}
+
+.tool-title,
+.tool-section-title {
+  margin: 0.35rem 0 0;
+  color: rgba(var(--rgb-base-content), 0.94);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-body);
+}
+
+.tool-title { font-size: clamp(1.35rem, 3vw, 2rem); }
+.tool-section-title { font-size: var(--type-lead); }
+
+.tool-copy {
+  max-width: 700px;
+  margin: 0.8rem 0 0;
+  color: rgba(var(--rgb-base-content), 0.7);
+  line-height: 1.8;
+}
+
+.tool-back-link {
+  display: block;
+  width: fit-content;
+  margin: 0.25rem auto 0;
+  color: rgba(var(--rgb-base-content), 0.7);
+  font-size: var(--type-small);
+  font-weight: var(--weight-display);
+  text-decoration: none;
+}
+
+.tool-back-link:hover { color: var(--color-primary); }

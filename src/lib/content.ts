@@ -2,6 +2,9 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 
 export type Post = CollectionEntry<'posts'>;
 
+/** Newest first by original publish date, so editing a typo never shuffles archive or prev/next order. */
+export const byPublishedDesc = (a: Post, b: Post) => b.data.date.valueOf() - a.data.date.valueOf();
+
 /** Newest first, preferring `updatedDate` when a post has been revised. */
 export const byDateDesc = (a: Post, b: Post) => {
   const left = a.data.updatedDate ?? a.data.date;
@@ -11,7 +14,7 @@ export const byDateDesc = (a: Post, b: Post) => {
 
 export async function getPublishedPosts(): Promise<Post[]> {
   const posts = await getCollection('posts', ({ data }) => !data.draft);
-  return posts.sort(byDateDesc);
+  return posts.sort(byPublishedDesc);
 }
 
 export async function getFeaturedPosts(): Promise<Post[]> {

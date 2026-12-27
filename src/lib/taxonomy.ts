@@ -1,64 +1,75 @@
-import { byDateDesc, getPublishedPosts, type Post } from './content';
+import { byPublishedDesc, getPublishedPosts, type Post } from './content';
 
 /**
- * Tag, series, and archive groupings built from published posts.
- * Every helper here reads the same published set and only changes the shape or
- * the ordering, so index pages and per-value routes stay consistent.
+ * Category, tag, series, and archive groupings built from published posts.
+ * Every helper shares one Map-based grouper so index pages and per-value
+ * routes stay consistent without duplicating bucket logic.
  */
 
-export async function getPostsByTag(tag: string): Promise<Post[]> {
+const SERIES_ORDER_FALLBACK = Number.MAX_SAFE_INTEGER;
+const byLocale = (a: string, b: string) => a.localeCompare(b, 'zh-CN');
+
+function groupPosts(
+  posts: Post[],
+  keysOf: (post: Post) => readonly string[],
+  sortPosts: (a: Post, b: Post) => number = byPublishedDesc,
+  sortGroups: (a: [string, Post[]], b: [string, Post[]]) => number = (a, b) =>
+    b[1].length - a[1].length || byLocale(a[0], b[0]),
+): { name: string; posts: Post[] }[] {
+  const groups = new Map<string, Post[]>();
+  for (const post of posts) {
+    for (const key of keysOf(post)) {
+      const bucket = groups.get(key);
+      if (bucket) bucket.push(post);
+      else groups.set(key, [post]);
+    }
+  }
+  return [...groups.entries()]
+    .sort(sortGroups)
+    .map(([name, items]) => ({ name, posts: items.sort(sortPosts) }));
+}
+
+export async function getPostsByCategory(category: string): Promise<Post[]> {
+  return (await getPublishedPosts()).filter((post) => post.data.category === category);
+}
+
+export async function getAllCategories(): Promise<string[]> {
   const posts = await getPublishedPosts();
-  return posts.filter((post) => post.data.tags.includes(tag));
+  return [...new Set(posts.map((post) => post.data.category).filter((item): item is string => Boolean(item)))]
+    .sort(byLocale);
+}
+
+export async function getCategoryGroups(): Promise<{ name: string; posts: Post[] }[]> {
+  return groupPosts(await getPublishedPosts(), (post) => (post.data.category ? [post.data.category] : []));
+}
+
+export async function getPostsByTag(tag: string): Promise<Post[]> {
+  return (await getPublishedPosts()).filter((post) => post.data.tags.includes(tag));
 }
 
 export async function getAllTags(): Promise<string[]> {
   const posts = await getPublishedPosts();
-  return [...new Set(posts.flatMap((post) => post.data.tags))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+  return [...new Set(posts.flatMap((post) => post.data.tags))].sort(byLocale);
 }
 
 export async function getTagGroups(): Promise<{ name: string; posts: Post[] }[]> {
-  const posts = await getPublishedPosts();
-  const groups = new Map<string, Post[]>();
-  for (const post of posts) {
-    for (const tag of post.data.tags) {
-      groups.set(tag, [...(groups.get(tag) ?? []), post]);
-    }
-  }
-  return [...groups.entries()]
-    .map(([name, items]) => ({ name, posts: items.sort(byDateDesc) }))
-    .sort((a, b) => b.posts.length - a.posts.length || a.name.localeCompare(b.name, 'zh-CN'));
+  return groupPosts(await getPublishedPosts(), (post) => post.data.tags);
 }
 
 export async function getSeriesGroups(): Promise<{ name: string; posts: Post[] }[]> {
-  const posts = await getPublishedPosts();
-  const groups = new Map<string, Post[]>();
-  for (const post of posts) {
-    if (!post.data.series) continue;
-    const existing = groups.get(post.data.series) ?? [];
-    existing.push(post);
-    groups.set(post.data.series, existing);
-  }
-  return [...groups.entries()]
-    .map(([name, items]) => ({
-      name,
-      posts: items.sort((a, b) => (a.data.seriesOrder ?? 999) - (b.data.seriesOrder ?? 999) || byDateDesc(a, b)),
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+  return groupPosts(
+    await getPublishedPosts(),
+    (post) => (post.data.series ? [post.data.series] : []),
+    (a, b) => (a.data.seriesOrder ?? SERIES_ORDER_FALLBACK) - (b.data.seriesOrder ?? SERIES_ORDER_FALLBACK) || byPublishedDesc(a, b),
+    (a, b) => byLocale(a[0], b[0]),
+  );
 }
 
 export async function getArchiveGroups(): Promise<{ year: string; posts: Post[] }[]> {
-  const posts = await getPublishedPosts();
-  const groups = new Map<string, Post[]>();
-
-  for (const post of posts) {
-    const year = String(post.data.date.getUTCFullYear());
-    const existing = groups.get(year) ?? [];
-    existing.push(post);
-    groups.set(year, existing);
-  }
-
-  return [...groups.entries()].sort(([a], [b]) => Number(b) - Number(a)).map(([year, items]) => ({
-    year,
-    posts: items.sort(byDateDesc),
-  }));
+  return groupPosts(
+    await getPublishedPosts(),
+    (post) => [String(post.data.date.getUTCFullYear())],
+    byPublishedDesc,
+    ([a], [b]) => Number(b) - Number(a),
+  ).map(({ name, posts }) => ({ year: name, posts }));
 }

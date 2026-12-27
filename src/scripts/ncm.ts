@@ -39,6 +39,18 @@ const initNcm = () => {
 
   const files: File[] = [];
   const resultUrls: string[] = [];
+  let isConverting = false;
+  let isDisposed = false;
+
+  const setBusy = (busy: boolean) => {
+    isConverting = busy;
+    fileInput.disabled = busy;
+    fixMetadata.disabled = busy;
+    clearButton.disabled = busy;
+    convertButton.disabled = busy || files.length === 0;
+    dropzone.dataset.busy = busy ? 'true' : 'false';
+    dropzone.setAttribute('aria-disabled', String(busy));
+  };
 
   const formatBytes = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
@@ -159,12 +171,12 @@ const initNcm = () => {
   };
 
   const convert = async () => {
-    if (files.length === 0) return;
-    convertButton.disabled = true;
-    clearButton.disabled = true;
+    if (isConverting || files.length === 0) return;
+    setBusy(true);
     clearResults();
     const queue = files.splice(0);
     renderPending();
+    setBusy(true);
     setStatus(`正在解密 0/${queue.length} 个文件`, 'loading');
 
     let completed = 0;
@@ -173,18 +185,31 @@ const initNcm = () => {
     // queue. Doing it before the loop keeps the per-file status messages
     // honest: the first one is about the download, not about a file.
     setStatus('正在准备解密引擎', 'loading');
-    const { dump } = await loadDecoder();
+    let dump: typeof import('ncmdump-js').dump;
+    try {
+      ({ dump } = await loadDecoder());
+    } catch {
+      if (!isDisposed && fileInput.isConnected) {
+        setBusy(false);
+        setStatus('解密引擎加载失败，请重试', 'warning');
+      }
+      return;
+    }
+    if (isDisposed || !fileInput.isConnected) return;
+
     for (const file of queue) {
       try {
         const output = await dump(file, {
           fixMetadata: fixMetadata.checked,
           fetchMissingCover: false,
         });
+        if (isDisposed || !fileInput.isConnected) return;
         const url = URL.createObjectURL(output.blob);
         resultUrls.push(url);
         addResult({ file, output, url });
         completed += 1;
       } catch (error) {
+        if (isDisposed || !fileInput.isConnected) return;
         failed += 1;
         const message = error instanceof Error ? error.message : '未知错误';
         addError(file, message);
@@ -192,16 +217,17 @@ const initNcm = () => {
       setStatus(`正在解密 ${completed + failed}/${queue.length} 个文件`, 'loading');
     }
 
-    convertButton.disabled = files.length === 0;
-    clearButton.disabled = false;
+    setBusy(false);
     setStatus(failed ? `完成：${completed} 个成功，${failed} 个失败` : `全部完成：${completed} 个文件`, failed ? 'warning' : 'success');
   };
 
   fileInput.addEventListener('change', () => {
+    if (isConverting) return;
     addFiles(Array.from(fileInput.files ?? []));
     fileInput.value = '';
   });
   dropzone.addEventListener('dragover', (event) => {
+    if (isConverting) return;
     event.preventDefault();
     dropzone.dataset.active = 'true';
   });
@@ -211,15 +237,18 @@ const initNcm = () => {
   dropzone.addEventListener('drop', (event) => {
     event.preventDefault();
     dropzone.dataset.active = 'false';
+    if (isConverting) return;
     addFiles(Array.from(event.dataTransfer?.files ?? []));
   });
   dropzone.addEventListener('keydown', (event) => {
+    if (isConverting) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       fileInput.click();
     }
   });
   clearButton.addEventListener('click', () => {
+    if (isConverting) return;
     files.splice(0);
     renderPending();
   });
@@ -254,6 +283,7 @@ const initNcm = () => {
   // held until the tab closes. Release them when the visitor navigates away, and
   // stop a running "download all" run from touching detached nodes.
   document.addEventListener('astro:before-swap', () => {
+    isDisposed = true;
     stopDownloadAll();
     resultUrls.splice(0).forEach((url) => URL.revokeObjectURL(url));
   }, { once: true });

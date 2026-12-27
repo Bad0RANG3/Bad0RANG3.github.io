@@ -195,7 +195,47 @@ function detailsBlock(node) {
   };
 }
 
-const BUILDERS = { lyric: lyricBlock, album: albumBlock, details: detailsBlock };
+const CALLOUT_LABELS = {
+  note: '说明',
+  tip: '提示',
+  important: '重要',
+  warning: '注意',
+  caution: '警告',
+};
+
+/**
+ * `:::note` / `:::tip` / `:::important` / `:::warning` / `:::caution` —
+ * structured admonition blocks. An optional `[标题]` overrides the default label.
+ */
+function calloutBlock(type) {
+  return (node) => {
+    const label = takeLabel(node);
+    const titleChildren = label ? label.children : [text(CALLOUT_LABELS[type])];
+    return {
+      type: 'containerDirective',
+      name: type,
+      data: {
+        hName: 'aside',
+        hProperties: { className: ['callout', `callout--${type}`] },
+      },
+      children: [
+        { type: 'paragraph', data: { hName: 'p', hProperties: { className: ['callout__title'] } }, children: titleChildren },
+        { type: 'calloutBody', data: { hName: 'div', hProperties: { className: ['callout__body'] } }, children: node.children },
+      ],
+    };
+  };
+}
+
+const BUILDERS = {
+  lyric: lyricBlock,
+  album: albumBlock,
+  details: detailsBlock,
+  note: calloutBlock('note'),
+  tip: calloutBlock('tip'),
+  important: calloutBlock('important'),
+  warning: calloutBlock('warning'),
+  caution: calloutBlock('caution'),
+};
 
 /**
  * `remark-directive` also turns every `:name` into a text directive, which is

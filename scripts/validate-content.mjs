@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { parseFlags } from './lib/args.mjs';
 import { isValidDate } from './lib/content.mjs';
+import { parseFrontmatter } from './lib/frontmatter.mjs';
 import { walk } from './lib/fs.mjs';
 import { fromRoot, rootDir } from './lib/paths.mjs';
 
@@ -21,54 +22,6 @@ Usage:
 
 The default local-image limit is 5 MiB.
 `);
-}
-
-function unquote(value) {
-  const trimmed = value.trim();
-  if (trimmed.length >= 2 && trimmed.startsWith("'") && trimmed.endsWith("'")) return trimmed.slice(1, -1).replace(/''/g, "'");
-  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
-    try { return JSON.parse(trimmed); } catch { return trimmed.slice(1, -1); }
-  }
-  return trimmed;
-}
-
-function parseInlineArray(value) {
-  const inner = value.trim().slice(1, -1).trim();
-  if (!inner) return [];
-  return inner.split(',').map((entry) => unquote(entry));
-}
-
-function parseFrontmatter(source) {
-  const text = source.replace(/^\uFEFF/, '');
-  const lines = text.split(/\r?\n/);
-  if (lines[0] !== '---') return { error: 'Frontmatter must begin with a standalone --- line.' };
-  const closingIndex = lines.findIndex((line, index) => index > 0 && line === '---');
-  if (closingIndex === -1) return { error: 'Frontmatter is missing its closing --- line.' };
-
-  const data = {};
-  let activeArray;
-  for (let index = 1; index < closingIndex; index += 1) {
-    const line = lines[index];
-    if (!line.trim() || line.trimStart().startsWith('#')) continue;
-    const itemMatch = line.match(/^\s+-\s+(.*)$/);
-    if (itemMatch) {
-      if (!activeArray) return { error: `Unexpected list item on frontmatter line ${index + 1}.` };
-      data[activeArray].push(unquote(itemMatch[1]));
-      continue;
-    }
-    const fieldMatch = line.match(/^([A-Za-z][A-Za-z0-9_-]*):(?:\s*(.*))?$/);
-    if (!fieldMatch) return { error: `Unsupported frontmatter syntax on line ${index + 1}: ${line}` };
-    const [, key, rawValue = ''] = fieldMatch;
-    if (Object.hasOwn(data, key)) return { error: `Duplicate frontmatter key "${key}" on line ${index + 1}.` };
-    if (!rawValue.trim()) {
-      data[key] = [];
-      activeArray = key;
-    } else {
-      data[key] = rawValue.trim().startsWith('[') && rawValue.trim().endsWith(']') ? parseInlineArray(rawValue) : unquote(rawValue);
-      activeArray = undefined;
-    }
-  }
-  return { data, body: lines.slice(closingIndex + 1).join('\n') };
 }
 
 function asBoolean(value) { return value === true || value === 'true'; }
@@ -108,7 +61,7 @@ function stripCode(source) {
 
 // Blocks provided by plugins/remark-markdown-components.mjs. Anything else is a
 // typo that the build would reject anyway; failing here names the file first.
-const directiveBlocks = new Set(['lyric', 'album', 'details']);
+const directiveBlocks = new Set(['lyric', 'album', 'details', 'note', 'tip', 'important', 'warning', 'caution']);
 
 // Hand-written HTML that a directive already covers. Not an error, because a
 // post may legitimately need a tag no directive models — but it is the

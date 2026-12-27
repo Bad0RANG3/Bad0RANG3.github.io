@@ -6,12 +6,13 @@ import { SITE } from '../config/site';
 import { initArticleCode } from './article-code';
 import { initArticleLightbox } from './article-lightbox';
 import { closeDialog, isDialogOpen, openDialog } from '../lib/compat';
+import { reducedMotionQuery } from '../lib/media';
 import { onScrollFrame } from '../lib/scroll';
-import { readJsonArray } from '../lib/storage';
+import { readJsonArray, writeJson } from '../lib/storage';
 
 declare global {
   interface Window {
-    __b0ArticleEnhancementsCleanup?: () => void;
+    __siteArticleEnhancementsCleanup?: () => void;
   }
 }
 
@@ -19,9 +20,18 @@ type PendingHistory = { progress: number; completed: boolean };
 type HistoryEntry = { slug: string; at: number; progress: number; completed: boolean };
 type OutlineEntry = { slug: string; heading: HTMLElement; title: string };
 
+const HISTORY_LIMIT = 20;
+const HISTORY_MIN_PROGRESS = 0.02;
+const HISTORY_COMPLETE_PROGRESS = 0.98;
+const HISTORY_DELTA = 0.03;
+const RESUME_MAX_SCROLL_Y = 80;
+const RESUME_MIN_PROGRESS = 0.08;
+const RESUME_MAX_PROGRESS = 0.95;
+const RESUME_TIMEOUT_MS = 9000;
+
 const cleanupArticleEnhancements = () => {
-  const cleanup = window.__b0ArticleEnhancementsCleanup;
-  window.__b0ArticleEnhancementsCleanup = undefined;
+  const cleanup = window.__siteArticleEnhancementsCleanup;
+  window.__siteArticleEnhancementsCleanup = undefined;
   cleanup?.();
 };
 
@@ -58,7 +68,7 @@ const initArticleEnhancements = () => {
   // teardown is a single call and a listener can never outlive its element.
   const controller = new AbortController();
   const { signal } = controller;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reducedMotion = reducedMotionQuery();
   const historyKey = SITE.READING_HISTORY_STORAGE_KEY;
   const slug = article.dataset.slug || '';
   let historyTimer = 0;
@@ -66,6 +76,7 @@ const initArticleEnhancements = () => {
   let tocScrollTimer = 0;
   let pendingHistory: PendingHistory | null = null;
   let lastStoredProgress = -1;
+  let lastProgress = -1;
   let lastProgressPct = -1;
 
   // Populate the tablet/mobile TOC drawer by cloning the desktop outline once,
@@ -152,7 +163,7 @@ const initArticleEnhancements = () => {
   };
 
   const syncTocFab = () => {
-    if (!tocOpenBtn) return;
+    if (!tocOpenBtn || desktopTocVisible) return;
     const next = window.scrollY > tocFabThreshold;
     if (next === tocFabVisible) return;
     tocFabVisible = next;
@@ -216,19 +227,17 @@ const initArticleEnhancements = () => {
     if (!slug || !pendingHistory) return;
     const { progress: progressValue, completed } = pendingHistory;
     pendingHistory = null;
-    if (!completed && Math.abs(progressValue - lastStoredProgress) < 0.03) return;
-    try {
-      const history = readJsonArray<HistoryEntry>(historyKey).filter((item) => item?.slug !== slug);
-      history.unshift({ slug, at: Date.now(), progress: progressValue, completed });
-      localStorage.setItem(historyKey, JSON.stringify(history.slice(0, 20)));
-      lastStoredProgress = progressValue;
-    } catch {}
+    if (!completed && Math.abs(progressValue - lastStoredProgress) < HISTORY_DELTA) return;
+    const history = readJsonArray<HistoryEntry>(historyKey).filter((item) => item?.slug !== slug);
+    history.unshift({ slug, at: Date.now(), progress: progressValue, completed });
+    writeJson(historyKey, history.slice(0, HISTORY_LIMIT));
+    lastStoredProgress = progressValue;
   };
 
   const scheduleHistory = (progressValue: number) => {
-    if (progressValue <= 0.02) return;
-    const completed = progressValue >= 0.98;
-    if (completed && lastStoredProgress >= 0.98) return;
+    if (progressValue <= HISTORY_MIN_PROGRESS) return;
+    const completed = progressValue >= HISTORY_COMPLETE_PROGRESS;
+    if (completed && lastStoredProgress >= HISTORY_COMPLETE_PROGRESS) return;
     pendingHistory = { progress: progressValue, completed };
     if (completed) flushHistory();
     else if (!historyTimer) historyTimer = window.setTimeout(flushHistory, 4000);
@@ -236,7 +245,11 @@ const initArticleEnhancements = () => {
 
   const updateProgress = () => {
     const value = Math.min(1, Math.max(0, (window.scrollY - contentStart) / scrollable));
-    progress.style.transform = `scaleX(${value})`;
+    const rounded = Math.round(value * 10000) / 10000;
+    if (rounded !== lastProgress) {
+      lastProgress = rounded;
+      progress.style.transform = `scaleX(${rounded})`;
+    }
     syncProgressText(value);
     syncTocFab();
     scheduleHistory(value);
@@ -257,23 +270,21 @@ const initArticleEnhancements = () => {
     resumeButton?.remove();
     resumeButton = null;
   };
-  try {
-    const entry = readJsonArray<HistoryEntry>(historyKey).find((item) => item?.slug === slug);
-    const previous = Number(entry?.progress);
-    if (slug && !window.location.hash && window.scrollY < 80 && !entry?.completed && previous > 0.08 && previous < 0.95) {
-      lastStoredProgress = previous;
-      resumeButton = document.createElement('button');
-      resumeButton.type = 'button';
-      resumeButton.className = 'btn-brutal reading-resume';
-      resumeButton.textContent = `继续上次阅读（${Math.round(previous * 100)}%）`;
-      resumeButton.addEventListener('click', () => {
-        window.scrollTo({ top: contentStart + scrollable * previous, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-        dismissResume();
-      }, { signal });
-      document.body.append(resumeButton);
-      resumeTimer = window.setTimeout(dismissResume, 9000);
-    }
-  } catch {}
+  const entry = readJsonArray<HistoryEntry>(historyKey).find((item) => item?.slug === slug);
+  const previous = Number(entry?.progress);
+  if (slug && !window.location.hash && window.scrollY < RESUME_MAX_SCROLL_Y && !entry?.completed && previous > RESUME_MIN_PROGRESS && previous < RESUME_MAX_PROGRESS) {
+    lastStoredProgress = previous;
+    resumeButton = document.createElement('button');
+    resumeButton.type = 'button';
+    resumeButton.className = 'btn-brutal reading-resume';
+    resumeButton.textContent = `继续上次阅读（${Math.round(previous * 100)}%）`;
+    resumeButton.addEventListener('click', () => {
+      window.scrollTo({ top: contentStart + scrollable * previous, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+      dismissResume();
+    }, { signal });
+    document.body.append(resumeButton);
+    resumeTimer = window.setTimeout(dismissResume, RESUME_TIMEOUT_MS);
+  }
 
   initArticleCode(article, signal);
   // Eager on purpose: a click on a screenshot must open the dialog on that
@@ -354,7 +365,7 @@ const initArticleEnhancements = () => {
   observer?.observe(article);
   void document.fonts.ready.then(() => { if (!signal.aborted) scheduleMeasure(); });
 
-  window.__b0ArticleEnhancementsCleanup = () => {
+  window.__siteArticleEnhancementsCleanup = () => {
     stopScroll();
     window.clearTimeout(measureTimer);
     window.clearTimeout(tocScrollTimer);

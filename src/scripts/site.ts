@@ -4,6 +4,7 @@
 // themselves are handled by <ClientRouter />.
 import { LAYOUT } from '../config/ui';
 import { closeDialog, isDialogOpen, openDialog } from '../lib/compat';
+import { prefersReducedMotion, reducedMotionQuery } from '../lib/media';
 import { onScrollFrame } from '../lib/scroll';
 
 /* Navigation drawer (MobileDrawer.astro). The dialog is replaced on every
@@ -18,7 +19,7 @@ const setDrawerExpanded = (value: boolean) => {
 const closeDrawer = (dialog: HTMLDialogElement) => {
   const panel = dialog.querySelector('.drawer-panel');
   if (!isDialogOpen(dialog) || panel?.classList.contains('animate-out')) return;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !panel) { closeDialog(dialog); return; }
+  if (prefersReducedMotion() || !panel) { closeDialog(dialog); return; }
   panel.classList.add('animate-out');
   panel.addEventListener('animationend', () => {
     panel.classList.remove('animate-out');
@@ -65,7 +66,7 @@ document.addEventListener('close', (event) => {
    second that a trackpad produces. */
 const backToTop = document.getElementById('back-to-top');
 if (backToTop) {
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reduceMotion = reducedMotionQuery();
   let visible = false;
   onScrollFrame(() => {
     const next = window.scrollY > LAYOUT.BACK_TO_TOP_THRESHOLD;

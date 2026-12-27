@@ -1,6 +1,6 @@
 import { SITE } from '../config/site';
 import { copyText } from '../lib/clipboard';
-import { readJsonArray } from '../lib/storage';
+import { readJsonArray, writeJson } from '../lib/storage';
 
 const initArticleTools = () => {
   document.querySelectorAll<HTMLElement>('[data-article-tools]').forEach((root) => {
@@ -9,13 +9,15 @@ const initArticleTools = () => {
     const slug = root.dataset.slug || '';
     const key = SITE.BOOKMARKS_STORAGE_KEY;
     const read = (): string[] => readJsonArray<string>(key);
-    const save = (items: string[]) => { try { localStorage.setItem(key, JSON.stringify(items)); } catch {} };
+    const save = (items: string[]) => writeJson(key, items);
     const bookmark = root.querySelector('[data-bookmark]');
+    const bookmarkIcon = root.querySelector('[data-bookmark-icon]');
     const label = root.querySelector('[data-bookmark-label]');
     const sync = () => {
       const active = read().includes(slug);
       bookmark?.setAttribute('aria-pressed', String(active));
       bookmark?.classList.toggle('text-primary', active);
+      if (bookmarkIcon) bookmarkIcon.textContent = active ? '★' : '☆';
       if (label) label.textContent = active ? '已收藏' : '收藏';
     };
     bookmark?.addEventListener('click', () => {

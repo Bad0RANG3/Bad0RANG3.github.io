@@ -23,6 +23,8 @@ tags:
 category: 教程
 featured: false
 draft: false
+series: maimai DX
+seriesOrder: 1
 difficulty: 进阶
 audience: 任何一个有IQ的人
 hasCode: true

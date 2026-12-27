@@ -14,6 +14,7 @@
         "smoke": "node scripts/smoke.mjs",
         "compat:audit": "node scripts/compat-audit.mjs",
         "perf:audit": "node scripts/perf-audit.mjs",
+        "theme:generate": "node scripts/generate-theme.mjs",
         "test:highlight": "node scripts/check-syntax-palette.mjs",
         "test:cache": "node --test scripts/sw-cache.test.mjs",
         "perf:frames": "node scripts/perf/bga-frames.mjs",
@@ -21,15 +22,14 @@
     },
     "dependencies": {
         "astro": "^5.0.0",
-        "ncmdump-js": "0.0.3",
-        "three": "0.160.0"
+        "ncmdump-js": "0.0.3"
     },
     "devDependencies": {
         "@astrojs/check": "^0.9.9",
         "@astrojs/rss": "^4.0.11",
         "@astrojs/sitemap": "^3.4.1",
         "@resvg/resvg-js": "^2.6.2",
-        "@types/three": "0.160.0",
+        "lightningcss": "1.32.0",
         "remark-directive": "3",
         "satori": "^0.33.5",
         "shiki": "3.23.0",

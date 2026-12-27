@@ -13,6 +13,8 @@ tags:
 category: 游戏
 featured: false
 draft: false
+series: maimai DX
+seriesOrder: 2
 verifiedDate: 2026-09-23
 difficulty: 进阶
 audience: 想按字段自己实现一个 SDGB 客户端的人
