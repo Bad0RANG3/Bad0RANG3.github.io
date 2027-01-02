@@ -1,5 +1,3 @@
-import { postPath } from './routes';
-
 export type ProjectTone = 'teal' | 'coral' | 'citrus';
 
 export interface Project {
@@ -29,17 +27,5 @@ export const projects: Project[] = [
     summary: '把普通键盘变成更可控的方向输入工具。',
     href: 'https://github.com/Bad0RANG3/SOCD_Cleaner',
     tone: 'coral',
-  },
-  {
-    name: 'CS2 HLAE Preset',
-    summary: '面向 Demo POV 的录制预设与工作流笔记。',
-    href: 'https://github.com/Bad0RANG3/CS2_HLAE_Preset',
-    tone: 'coral',
-  },
-  {
-    name: 'Arch Install Notes',
-    summary: '记录系统安装和桌面配置的完整过程。',
-    href: postPath('archlinuxinstallguide'),
-    tone: 'teal',
   },
 ];
