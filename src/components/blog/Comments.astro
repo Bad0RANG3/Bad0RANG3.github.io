@@ -7,23 +7,24 @@ const enabled = siteConfig.features.comments && Boolean(repo && repoId && catego
 
 {enabled && (
   <section
-    class="deferred-section mx-auto mt-12 border-t border-base-content/10 pt-8 sm:mt-16 sm:pt-10"
+    class="deferred-section article-comments__section"
     data-comments
     data-repo={repo}
     data-repo-id={repoId}
     data-category={category}
     data-category-id={categoryId}
     data-theme-dark={themeDark}
+    aria-labelledby="article-comments-title"
   >
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 class="mt-2 text-lg font-bold sm:text-xl">评论</h2>
-      <a href={`mailto:${siteConfig.author.email}`} class="link-underline text-xs">
+    <div class="article-comments__head">
+      <h2 id="article-comments-title" class="article-section-title article-comments__title">评论</h2>
+      <a href={`mailto:${siteConfig.author.email}`} class="article-comments__alt">
         没有 GitHub 账号？发邮件交流 →
       </a>
     </div>
-    <div class="giscus mt-6 min-h-24" data-giscus-container>
-      <p class="text-sm text-base-content/70" data-comments-hint>滚动到这里时加载评论…</p>
-      <button type="button" class="btn btn-sm btn-outline mt-3" data-comments-load hidden>加载评论</button>
+    <div class="giscus article-comments__slot" data-giscus-container>
+      <p class="article-comments__hint" data-comments-hint>滚动到这里时加载评论…</p>
+      <button type="button" class="btn-brutal-outline article-comments__load" data-comments-load hidden>加载评论</button>
     </div>
   </section>
 )}

@@ -1,0 +1,1490 @@
+/*
+ * Shared structural styles for the Paper & Paper Dark Giscus themes.
+ *
+ * Design language (mirrors Bad0RANG3's Studio):
+ *   - Transparent background so the paper / midnight canvas and drifting
+ *     periwinkle particles show straight through the iframe.
+ *   - Hairline rules instead of nested boxes; flat surfaces with zero card
+ *     drop shadows (only floating reaction popovers carry depth).
+ *   - Pill-soft controls, Roboto + JetBrains Mono (self-hosted subsets),
+ *     strictly weights 400 / 600 / 700 for predictable CJK rendering.
+ *   - sRGB hex / rgba() tokens only (no oklch / color-mix / :has).
+ *
+ * `!important` is reserved for overriding Giscus's own utility classes
+ * (iframe background, `.underline` on the count link, composer tab resets,
+ * loading/pagination GIF backgrounds, and reduced motion).
+ */
+
+/* ── Self-hosted fonts (match BaseLayout.astro ranges) ──────────────────── */
+
+@font-face {
+  font-family: "Paper Sans";
+  src: url("../fonts/roboto-latin-var.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Paper Mono";
+  src: url("../fonts/jetbrains-mono-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Paper Mono";
+  src: url("../fonts/jetbrains-mono-latin-ext.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Paper Mono";
+  src: url("../fonts/jetbrains-mono-latin-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Paper Mono";
+  src: url("../fonts/jetbrains-mono-latin-ext-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ── Root & canvas ──────────────────────────────────────────────────────── */
+
+html {
+  --font-family-sans: "Paper Sans", -apple-system, BlinkMacSystemFont,
+    "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei UI",
+    "Microsoft YaHei", sans-serif;
+  --font-family-monospace: "Paper Mono", ui-monospace, SFMono-Regular,
+    "Cascadia Mono", Consolas, "Noto Sans SC", "Source Han Sans SC",
+    "Microsoft YaHei UI", "Microsoft YaHei", monospace;
+  --font-family-default: var(--font-family-sans);
+  --paper-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  font-family: var(--font-family-sans);
+  background: transparent !important;
+}
+
+body {
+  margin: 0;
+  background: transparent !important;
+  color: var(--paper-fg);
+  font-family: var(--font-family-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+main {
+  /* Small breathing margin so focus-visible outlines never clip at iframe edge. */
+  padding: 2px 2px 6px;
+  color: var(--paper-fg);
+  font-family: var(--font-family-sans);
+  accent-color: var(--paper-accent-solid);
+}
+
+main button,
+main input,
+main textarea {
+  font-family: inherit;
+}
+
+main .gsc-main {
+  gap: 1.25rem;
+}
+
+/* ── Reaction bar (hairline strip, not a boxed card) ────────────────────── */
+
+main .gsc-reactions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding: 0 0 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--paper-line-soft);
+  border-radius: 0;
+  background: transparent;
+}
+
+main .gsc-reactions-count {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: left;
+  white-space: nowrap;
+}
+
+main .gsc-reactions-count a {
+  color: inherit !important;
+  text-decoration: none !important;
+  transition: color 0.18s var(--paper-ease);
+}
+
+main .gsc-reactions-count a:hover {
+  color: var(--paper-accent) !important;
+  text-decoration: none !important;
+}
+
+main .gsc-reactions > div.flex {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: flex-end !important;
+  gap: 0.375rem;
+  min-width: 0;
+  margin-top: 0 !important;
+  font-size: 0.75rem;
+}
+
+main .gsc-direct-reaction-buttons {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+/* Empty container still exists in the DOM; hide it so flex gap is not added. */
+main .gsc-direct-reaction-buttons:empty {
+  display: none;
+}
+
+main .gsc-reactions-menu {
+  flex: 0 0 auto;
+}
+
+main .gsc-reactions-button.gsc-social-reaction-summary-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  background: var(--paper-pill);
+  color: var(--paper-muted);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color 0.18s var(--paper-ease),
+    border-color 0.18s var(--paper-ease), color 0.18s var(--paper-ease),
+    transform 0.18s var(--paper-ease);
+}
+
+main .gsc-reactions-button.gsc-social-reaction-summary-item::before,
+main .gsc-reactions-button.gsc-social-reaction-summary-item::marker {
+  display: none;
+  content: "";
+}
+
+main .gsc-reactions-button.gsc-social-reaction-summary-item:hover {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-accent-wash);
+  color: var(--paper-accent);
+  transform: translateY(-1px);
+}
+
+main .gsc-reactions-menu[open] > .gsc-reactions-button {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-accent-soft);
+  color: var(--paper-accent);
+}
+
+main .gsc-direct-reaction-button.gsc-social-reaction-summary-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  height: 2rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  background: var(--paper-pill);
+  color: var(--paper-fg);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s var(--paper-ease),
+    border-color 0.18s var(--paper-ease), color 0.18s var(--paper-ease);
+}
+
+main .gsc-direct-reaction-button.gsc-social-reaction-summary-item:hover:enabled {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-accent-wash);
+  color: var(--paper-accent);
+}
+
+main .gsc-direct-reaction-button.gsc-social-reaction-summary-item.has-reacted {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-accent-soft);
+  color: var(--paper-accent);
+}
+
+main .gsc-direct-reaction-button.gsc-social-reaction-summary-item:disabled {
+  cursor: not-allowed;
+}
+
+/* ── Reaction picker popover ────────────────────────────────────────────── */
+
+main .gsc-reactions-popover,
+main .gsc-reactions-popover.color-bg-overlay.color-text-secondary.color-border-primary {
+  width: 12.5rem;
+  margin-top: 0.45rem;
+  padding: 0.3rem;
+  border: 1px solid var(--paper-line-strong);
+  border-radius: 0.9rem;
+  background: var(--paper-overlay);
+  color: var(--paper-muted);
+  box-shadow: var(--paper-shadow-popover);
+}
+
+main .gsc-reactions-popover.top {
+  margin-top: 0;
+  margin-bottom: 0.45rem;
+}
+
+/* Top reaction bar sits on the right edge (especially with 0 reactions), so
+   open its popover leftward to keep it inside the iframe viewport. */
+main .gsc-reactions .gsc-reactions-popover.left {
+  left: auto;
+  right: 0;
+}
+
+/* Comment/reply footers sit on the left edge, so keep those opening right. */
+main .gsc-comment-reactions .gsc-reactions-popover.left,
+main .gsc-reply-reactions .gsc-reactions-popover.left {
+  left: -0.25rem;
+  right: auto;
+}
+
+main .gsc-reactions-popover.open::before,
+main .gsc-reactions-popover.open::after {
+  display: none;
+}
+
+main .gsc-reactions-popover > p {
+  margin: 0.45rem 0.5rem 0.4rem;
+  color: var(--paper-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+main .gsc-reactions-popover > p a {
+  color: var(--paper-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--paper-accent-line);
+  text-underline-offset: 2px;
+}
+
+main .gsc-reactions-popover > p a:hover {
+  color: var(--paper-accent-strong);
+  text-decoration-color: currentColor;
+}
+
+main .gsc-reactions-popover > .border-t {
+  margin: 0.25rem 0.4rem;
+  border-top: 1px solid var(--paper-line-soft);
+}
+
+main .gsc-reactions-popover > div:not(.border-t):not(.gsc-direct-reaction-buttons) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.2rem;
+  margin: 0.2rem 0 0;
+  padding: 0 0.15rem 0.1rem;
+}
+
+main .gsc-reactions-popover .gsc-emoji-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 2.25rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
+  background: transparent;
+  line-height: 1;
+  transition: background-color 0.16s var(--paper-ease),
+    border-color 0.16s var(--paper-ease);
+}
+
+main .gsc-reactions-popover .gsc-emoji-button:hover:enabled,
+main .gsc-reactions-popover .gsc-emoji-button:focus-visible {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-accent-wash);
+}
+
+main .gsc-reactions-popover .gsc-emoji-button.has-reacted {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-accent-soft);
+}
+
+main .gsc-reactions-popover .gsc-emoji-button.no-token {
+  cursor: not-allowed;
+}
+
+main .gsc-emoji {
+  display: inline-block;
+  font-size: 1rem;
+  line-height: 1;
+  transition: transform 0.16s var(--paper-ease);
+}
+
+main .gsc-emoji-button:hover .gsc-emoji {
+  transform: scale(1.12);
+}
+
+main .gsc-emoji-button.no-token:hover .gsc-emoji {
+  transform: none;
+}
+
+/* ── Thread heading & sort control ──────────────────────────────────────── */
+
+main .gsc-comments {
+  gap: 1rem;
+}
+
+main .gsc-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.85rem;
+  min-height: 1.75rem;
+  padding: 0;
+}
+
+main .gsc-left-header {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.45rem;
+  min-width: 0;
+  white-space: normal;
+}
+
+main .gsc-comments-count,
+main .gsc-replies-count {
+  color: var(--paper-fg);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Strip Giscus's hard-coded `.underline` on the discussion count link. */
+main .gsc-comments-count a.color-text-primary,
+main .gsc-comments-count a.color-text-primary.underline {
+  color: inherit !important;
+  text-decoration: none !important;
+  transition: color 0.18s var(--paper-ease);
+}
+
+main .gsc-comments-count a.color-text-primary:hover,
+main .gsc-comments-count a.color-text-primary.underline:hover {
+  color: var(--paper-accent) !important;
+  text-decoration: none !important;
+}
+
+main .gsc-comments-count-separator {
+  margin: 0;
+  color: var(--paper-faint);
+  font-weight: 400;
+}
+
+main .gsc-left-header em {
+  margin-left: 0;
+  color: var(--paper-faint);
+  font-size: 0.75rem;
+  font-style: normal;
+  line-height: 1.5;
+}
+
+main .gsc-left-header em a.link-secondary {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.18s var(--paper-ease);
+}
+
+main .gsc-left-header em a.link-secondary:hover {
+  color: var(--paper-accent);
+  text-decoration: none;
+}
+
+main .gsc-right-header.BtnGroup {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--paper-line-soft);
+  border-radius: 999px;
+  background: var(--paper-track);
+}
+
+main .gsc-right-header .BtnGroup-item {
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+}
+
+main .gsc-right-header .BtnGroup-item.BtnGroup-item--selected {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-tab-active);
+}
+
+main .gsc-right-header .BtnGroup-item .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.72rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--paper-subtle-on-track);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  transition: background-color 0.18s var(--paper-ease),
+    color 0.18s var(--paper-ease);
+}
+
+main .gsc-right-header .BtnGroup-item .btn:hover {
+  border: 0;
+  background: var(--paper-accent-wash);
+  color: var(--paper-fg);
+}
+
+main .gsc-right-header .BtnGroup-item.BtnGroup-item--selected .btn,
+main .gsc-right-header .BtnGroup-item.BtnGroup-item--selected .btn:hover {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--paper-accent);
+  font-weight: 600;
+}
+
+/* ── Main composer & integrated reply composer ──────────────────────────── */
+
+main .gsc-comment-box {
+  overflow: visible;
+  border: 1px solid var(--paper-line);
+  border-radius: 1rem;
+  background: var(--paper-card);
+  color: var(--paper-fg);
+  box-shadow: none;
+}
+
+main .gsc-comment-box.gsc-comment-box-is-reply {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--paper-line-soft);
+  border-radius: 0 0 calc(1rem - 1px) calc(1rem - 1px);
+  background: var(--paper-inset);
+  box-shadow: none;
+}
+
+main .gsc-comment-box-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem 0.35rem;
+  border: 0;
+  border-radius: 1rem 1rem 0 0;
+  background: transparent;
+}
+
+main .gsc-comment .gsc-comment-box.gsc-comment-box-is-reply .gsc-comment-box-tabs {
+  padding: 0.7rem 1.1rem 0.35rem;
+  border: 0;
+  border-radius: 0;
+}
+
+main .gsc-comment-box-tabs > div:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0.1875rem;
+  border: 1px solid var(--paper-line-soft);
+  border-radius: 999px;
+  background: var(--paper-track);
+}
+
+main .gsc-comment-box-tabs > div:first-child > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.2rem;
+  min-height: 1.7rem;
+  margin: 0 !important;
+  padding: 0.22rem 0.78rem !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--paper-subtle-on-track) !important;
+  font-family: inherit;
+  font-size: 0.75rem !important;
+  font-weight: 400;
+  line-height: 1.25rem !important;
+  text-align: center;
+  transition: background-color 0.18s var(--paper-ease),
+    border-color 0.18s var(--paper-ease), color 0.18s var(--paper-ease);
+}
+
+main .gsc-comment-box-tabs > div:first-child > button:hover {
+  color: var(--paper-fg) !important;
+}
+
+main .gsc-comment-box-tabs > div:first-child > button.color-bg-canvas {
+  border-color: var(--paper-accent-line) !important;
+  background: var(--paper-tab-active) !important;
+  box-shadow: none !important;
+  color: var(--paper-accent) !important;
+  font-weight: 600;
+}
+
+main .gsc-comment-box-md-toolbar {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 0 auto;
+}
+
+main .gsc-toolbar-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--paper-faint);
+  cursor: pointer;
+  transition: background-color 0.18s var(--paper-ease),
+    color 0.18s var(--paper-ease);
+}
+
+main .gsc-toolbar-item:hover,
+main .gsc-toolbar-item:focus {
+  background: var(--paper-accent-wash);
+  color: var(--paper-accent);
+}
+
+main .gsc-comment-box-main {
+  margin: 0.35rem 0.9rem 0;
+}
+
+main .gsc-comment-box-is-reply .gsc-comment-box-main {
+  margin: 0.35rem 1.1rem 0;
+}
+
+main .gsc-comment-box-write {
+  border-radius: 0.75rem;
+  transition: box-shadow 0.2s var(--paper-ease);
+}
+
+main .gsc-comment-box-write:focus-within {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--paper-ring);
+}
+
+main .gsc-comment-box-textarea.form-control.input-contrast {
+  display: block;
+  width: 100%;
+  min-height: 6.75rem;
+  max-height: 28rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--paper-line);
+  border-bottom-color: var(--paper-line-soft);
+  border-bottom-style: solid;
+  border-radius: 0.75rem 0.75rem 0 0;
+  outline: none;
+  background: var(--paper-field);
+  box-shadow: none;
+  color: var(--paper-fg);
+  caret-color: var(--paper-accent);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.72;
+  resize: vertical;
+  transition: background-color 0.2s var(--paper-ease),
+    border-color 0.2s var(--paper-ease);
+}
+
+main .gsc-comment-box-is-reply .gsc-comment-box-textarea.form-control.input-contrast {
+  min-height: 5.5rem;
+}
+
+main .gsc-comment-box-textarea::placeholder {
+  color: var(--paper-faint);
+  opacity: 1;
+}
+
+main .gsc-comment-box-textarea.form-control:disabled {
+  background: var(--paper-field);
+  color: var(--paper-muted);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+main .gsc-comment-box-textarea.form-control:focus {
+  border-color: var(--paper-accent-line);
+  outline: none;
+  box-shadow: none;
+}
+
+main .gsc-comment-box-textarea.form-control.gsc-is-fixed-width {
+  font-family: var(--font-family-monospace);
+  font-size: 0.875rem;
+}
+
+main .gsc-comment-box-textarea-extras.form-control.input-contrast {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--paper-line);
+  border-top: 0;
+  border-radius: 0 0 0.75rem 0.75rem;
+  background: var(--paper-field);
+  color: var(--paper-faint);
+  transition: background-color 0.2s var(--paper-ease),
+    border-color 0.2s var(--paper-ease);
+}
+
+main .gsc-comment-box-write:focus-within .gsc-comment-box-textarea.form-control,
+main .gsc-comment-box-write:focus-within .gsc-comment-box-textarea-extras {
+  background: var(--paper-field-focus);
+  border-color: var(--paper-accent-line);
+}
+
+main .gsc-comment-box-markdown-hint {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.3rem;
+  border-radius: 0.45rem;
+  color: var(--paper-faint);
+  text-decoration: none;
+  transition: background-color 0.18s var(--paper-ease),
+    color 0.18s var(--paper-ease);
+}
+
+main .gsc-comment-box-markdown-hint:hover {
+  background: var(--paper-accent-wash);
+  color: var(--paper-accent);
+  text-decoration: none;
+}
+
+main .gsc-comment-box-markdown-hint .octicon {
+  margin-right: 0;
+}
+
+main .gsc-comment-box-preview {
+  min-height: 8.5rem;
+  padding: 0.85rem 0.95rem 1rem;
+  border: 1px solid var(--paper-line);
+  border-radius: 0.75rem;
+  background: var(--paper-field);
+  color: var(--paper-fg);
+  font-size: 0.9375rem;
+  line-height: 1.75;
+}
+
+main .gsc-comment-box-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0.75rem 0.9rem 0.85rem;
+}
+
+main .gsc-comment-box-is-reply .gsc-comment-box-bottom {
+  margin: 0.7rem 1.1rem 0.85rem;
+}
+
+main .gsc-comment-box-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: auto;
+}
+
+main .gsc-comment-box-bottom > button.link-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.38rem 0.65rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--paper-faint);
+  font-family: inherit;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.18s var(--paper-ease),
+    color 0.18s var(--paper-ease);
+}
+
+main .gsc-comment-box-bottom > button.link-secondary:hover {
+  background: var(--paper-accent-wash);
+  color: var(--paper-accent);
+  text-decoration: none;
+}
+
+main .gsc-comment-box .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  margin: 0 !important;
+  padding: 0.48rem 1.05rem;
+  border-radius: 999px;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-decoration: none;
+  transition: background-color 0.18s var(--paper-ease),
+    color 0.18s var(--paper-ease), border-color 0.18s var(--paper-ease),
+    transform 0.18s var(--paper-ease);
+}
+
+main .gsc-comment-box .btn:hover {
+  text-decoration: none;
+}
+
+main .gsc-comment-box .btn-primary {
+  border-color: transparent;
+  background: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
+}
+
+main .gsc-comment-box .btn-primary:hover {
+  border-color: transparent;
+  background: var(--color-btn-primary-hover-bg);
+  transform: translateY(-1px);
+}
+
+main .gsc-comment-box .btn-primary:active {
+  background: var(--color-btn-primary-selected-bg);
+  transform: translateY(0);
+}
+
+main .gsc-comment-box .btn-primary:disabled {
+  border-color: transparent;
+  background: var(--color-btn-primary-disabled-bg);
+  color: var(--color-btn-primary-disabled-text);
+  cursor: not-allowed;
+  transform: none;
+}
+
+main .gsc-comment-box .btn:not(.btn-primary) {
+  border-color: var(--color-btn-border);
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
+}
+
+main .gsc-comment-box .btn:not(.btn-primary):hover {
+  border-color: var(--color-btn-hover-border);
+  background: var(--color-btn-hover-bg);
+  color: var(--paper-accent);
+  transform: translateY(-1px);
+}
+
+/* ── Comment cards (flat hairline, zero outer shadows) ──────────────────── */
+
+main .gsc-timeline {
+  gap: 0.9rem;
+}
+
+main .gsc-comment > div {
+  border: 1px solid var(--paper-line);
+  border-radius: 1rem;
+  background: var(--paper-card);
+  box-shadow: none;
+}
+
+main .gsc-comment > div.color-box-border-info {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-card-author);
+  box-shadow: none;
+}
+
+main .gsc-comment-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.95rem 1.1rem 0.35rem;
+}
+
+main .gsc-comment-author {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+main .gsc-comment-author-avatar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  text-decoration: none;
+}
+
+main .gsc-comment-author-avatar img,
+main .gsc-reply-author-avatar img {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  background: var(--paper-track);
+  box-shadow: none;
+  object-fit: cover;
+}
+
+main .gsc-comment-author .link-primary,
+main .gsc-reply-author .link-primary {
+  color: var(--paper-fg);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: color 0.18s var(--paper-ease);
+}
+
+main .gsc-comment-author .link-primary:hover,
+main .gsc-reply-author .link-primary:hover {
+  color: var(--paper-accent);
+  text-decoration: none;
+}
+
+main .gsc-comment-author > .link-secondary,
+main .gsc-reply-author > .link-secondary {
+  color: var(--paper-faint);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: color 0.18s var(--paper-ease);
+}
+
+main .gsc-comment-author > .link-secondary:hover,
+main .gsc-reply-author > .link-secondary:hover {
+  color: var(--paper-accent);
+  text-decoration: none;
+}
+
+main .gsc-comment-author span.color-box-border-info,
+main .gsc-reply-author span.color-box-border-info {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.06rem 0.5rem;
+  border: 1px solid var(--paper-accent-line);
+  border-radius: 999px;
+  background: var(--paper-accent-soft);
+  color: var(--paper-accent);
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2rem;
+}
+
+main .gsc-comment-edited,
+main .gsc-reply-edited {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper-faint);
+  font-family: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: color 0.18s var(--paper-ease);
+}
+
+main .gsc-comment-edited:hover,
+main .gsc-reply-edited:hover {
+  color: var(--paper-accent);
+}
+
+main .gsc-comment-content {
+  padding: 0.45rem 1.1rem 1.05rem;
+  border-radius: 0;
+  color: var(--paper-fg);
+  font-size: 0.9375rem;
+  line-height: 1.8;
+}
+
+main .gsc-comment-content.minimized {
+  padding: 0.45rem 1.1rem 0.95rem;
+  border-bottom: 0;
+  background: transparent;
+  color: var(--paper-muted);
+}
+
+main .gsc-comment-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0 1.1rem 0.9rem;
+}
+
+main .gsc-comment-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.375rem;
+  margin-left: 0;
+}
+
+main .gsc-comment-replies-count {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-right: 0;
+}
+
+main .gsc-comment-replies-count > span {
+  color: var(--paper-faint) !important;
+  font-size: 0.75rem !important;
+  line-height: 1.5;
+}
+
+main .gsc-upvote-button.gsc-social-reaction-summary-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+  padding: 0 0.55rem;
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  background: var(--paper-pill);
+  color: var(--paper-muted);
+  font-weight: 600;
+  line-height: 1;
+  cursor: default;
+}
+
+main .gsc-upvote-button.gsc-social-reaction-summary-item .octicon {
+  color: inherit;
+}
+
+main .gsc-upvote-button.gsc-social-reaction-summary-item.has-reacted {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-accent-soft);
+  color: var(--paper-accent);
+}
+
+main .gsc-comment-reactions .gsc-reactions-button.gsc-social-reaction-summary-item,
+main .gsc-reply-reactions .gsc-reactions-button.gsc-social-reaction-summary-item {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-color: var(--paper-line);
+  background: var(--paper-pill);
+  color: var(--paper-faint);
+}
+
+main .gsc-comment-reactions .gsc-direct-reaction-button.gsc-social-reaction-summary-item,
+main .gsc-reply-reactions .gsc-direct-reaction-button.gsc-social-reaction-summary-item {
+  height: 1.75rem;
+  padding: 0 0.55rem;
+}
+
+main .gsc-comment-reactions .gsc-reactions-button.gsc-social-reaction-summary-item:hover,
+main .gsc-reply-reactions .gsc-reactions-button.gsc-social-reaction-summary-item:hover {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-accent-wash);
+  color: var(--paper-accent);
+}
+
+main .gsc-comment-reactions .gsc-reactions-menu[open] > .gsc-reactions-button,
+main .gsc-reply-reactions .gsc-reactions-menu[open] > .gsc-reactions-button {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-accent-soft);
+  color: var(--paper-accent);
+}
+
+/* ── Nested replies inside a comment card ───────────────────────────────── */
+
+main .gsc-replies {
+  padding: 0.25rem 0 0.15rem;
+  border-top: 1px solid var(--paper-line-soft);
+  border-radius: 0 0 calc(1rem - 1px) calc(1rem - 1px);
+  background: var(--paper-inset);
+}
+
+main .gsc-replies:not(.rounded-b-md) {
+  border-radius: 0;
+}
+
+main .gsc-reply {
+  padding: 0.85rem 1.1rem 0.65rem;
+}
+
+/* Hairline vertical connector centered cleanly under the 28px avatar. */
+main .gsc-tl-line {
+  left: calc(1.1rem + 13.5px);
+  width: 1px;
+  border-radius: 999px;
+  background: var(--paper-line);
+}
+
+main .gsc-reply:first-child > .gsc-tl-line {
+  top: calc(0.85rem + 14px);
+  height: calc(100% - 0.85rem - 14px);
+}
+
+main .gsc-reply:last-child > .gsc-tl-line {
+  top: 0;
+  height: calc(0.85rem + 14px);
+}
+
+main .gsc-reply:only-child > .gsc-tl-line {
+  display: none;
+}
+
+main .gsc-reply-header {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.35rem;
+  padding: 0.15rem 0;
+}
+
+main .gsc-reply-author {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+main .gsc-reply-content.markdown {
+  padding-bottom: 0.5rem;
+  color: var(--paper-fg);
+  font-size: 0.9rem;
+  line-height: 1.78;
+}
+
+main .gsc-reply-footer {
+  align-items: center;
+  margin: 0;
+  padding-bottom: 0.1rem;
+}
+
+main .gsc-reply-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+}
+
+main .gsc-reply-box {
+  display: flex;
+  padding: 0.65rem 1.1rem 0.85rem;
+  border-top: 1px solid var(--paper-line-soft);
+  border-radius: 0 0 calc(1rem - 1px) calc(1rem - 1px);
+  background: var(--paper-inset);
+}
+
+main .gsc-reply-box > button.form-control {
+  display: block;
+  width: 100%;
+  padding: 0.48rem 0.85rem;
+  border: 1px solid var(--paper-line);
+  border-radius: 0.7rem;
+  background: var(--paper-field);
+  box-shadow: none;
+  color: var(--paper-faint);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: left;
+  cursor: text;
+  transition: background-color 0.18s var(--paper-ease),
+    border-color 0.18s var(--paper-ease), color 0.18s var(--paper-ease),
+    box-shadow 0.18s var(--paper-ease);
+}
+
+main .gsc-reply-box > button.form-control:hover {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-field-focus);
+  color: var(--paper-accent);
+}
+
+main .gsc-reply-box > button.form-control:focus {
+  border-color: var(--paper-accent-line);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--paper-ring);
+}
+
+/* ── Markdown content (aligned with src/styles/prose.css) ───────────────── */
+
+main .gsc-main .markdown {
+  color: inherit;
+}
+
+main .gsc-main .markdown strong {
+  color: var(--paper-fg);
+  font-weight: 600;
+}
+
+main .gsc-main .markdown a {
+  color: var(--paper-accent);
+  text-decoration: underline;
+  text-decoration-color: var(--paper-accent-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  transition: color 0.18s var(--paper-ease),
+    text-decoration-color 0.18s var(--paper-ease);
+}
+
+main .gsc-main .markdown a:hover {
+  color: var(--paper-accent-strong);
+  text-decoration-color: currentColor;
+}
+
+main .gsc-main .markdown h1,
+main .gsc-main .markdown h2 {
+  padding-bottom: 0.4em;
+  border-bottom: 1px solid var(--paper-line);
+  color: var(--paper-fg);
+}
+
+main .gsc-main .markdown h1,
+main .gsc-main .markdown h2,
+main .gsc-main .markdown h3,
+main .gsc-main .markdown h4,
+main .gsc-main .markdown h5,
+main .gsc-main .markdown h6 {
+  color: var(--paper-fg);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+main .gsc-main .markdown ul,
+main .gsc-main .markdown ol {
+  padding-left: 1.45em;
+}
+
+main .gsc-main .markdown li + li {
+  margin-top: 0.35em;
+}
+
+main .gsc-main .markdown li::marker {
+  color: var(--paper-faint);
+}
+
+main .gsc-main .markdown blockquote {
+  padding: 0.6em 1em;
+  border-left: 3px solid var(--paper-accent);
+  border-radius: 0 0.55rem 0.55rem 0;
+  background: var(--paper-accent-wash);
+  color: var(--paper-muted);
+}
+
+main .gsc-main .markdown hr {
+  height: 1px;
+  margin: 1.4em 0;
+  background: var(--paper-line);
+}
+
+main .gsc-main .markdown pre,
+main .gsc-main .markdown .highlight pre {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--paper-code-border);
+  border-radius: 0.65rem;
+  background: var(--paper-code-bg);
+  color: var(--paper-code-fg);
+  font-family: var(--font-family-monospace);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--paper-code-scroll) transparent;
+}
+
+main .gsc-main .markdown pre::-webkit-scrollbar,
+main .gsc-main .markdown .highlight pre::-webkit-scrollbar {
+  height: 6px;
+}
+
+main .gsc-main .markdown pre::-webkit-scrollbar-track,
+main .gsc-main .markdown .highlight pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+main .gsc-main .markdown pre::-webkit-scrollbar-thumb,
+main .gsc-main .markdown .highlight pre::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--paper-code-scroll);
+}
+
+main .gsc-main .markdown pre code,
+main .gsc-main .markdown .highlight pre code {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+main .gsc-main .markdown :not(pre) > code,
+main .gsc-main .markdown tt {
+  padding: 0.1em 0.36em;
+  border: 1px solid var(--paper-line);
+  border-radius: 0.32rem;
+  background: var(--paper-accent-wash);
+  color: var(--paper-fg);
+  font-family: var(--font-family-monospace);
+  font-size: 0.84em;
+}
+
+main .gsc-main .markdown table {
+  overflow: hidden;
+  border: 1px solid var(--paper-line);
+  border-radius: 0.65rem;
+  background: transparent;
+}
+
+main .gsc-main .markdown table th,
+main .gsc-main .markdown table td {
+  border-color: var(--paper-line);
+}
+
+main .gsc-main .markdown table tr:nth-child(2n) {
+  background: var(--paper-inset);
+}
+
+main .gsc-main .markdown kbd {
+  border-color: var(--paper-line);
+  border-bottom-width: 2px;
+  border-radius: 0.35rem;
+  background: var(--paper-track);
+  box-shadow: none;
+  color: var(--paper-fg);
+}
+
+main .gsc-main .markdown a.color-text-link {
+  color: var(--paper-accent);
+}
+
+/* ── Loading, pagination & alerts ───────────────────────────────────────── */
+
+main .gsc-loading {
+  gap: 0.85rem;
+  padding: 1.5rem 0;
+}
+
+main .gsc-loading-image {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid var(--paper-line);
+  border-top-color: var(--paper-accent);
+  border-radius: 50%;
+  background-image: none !important;
+  animation: paper-spin 0.8s linear infinite;
+}
+
+main .gsc-loading-text {
+  color: var(--paper-faint);
+  font-size: 0.8125rem;
+}
+
+main .gsc-pagination {
+  margin: 0;
+  padding: 0.25rem 0;
+  background-image: none !important;
+}
+
+main .gsc-pagination-button {
+  padding: 0.5rem 1.15rem;
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  background: var(--paper-pill);
+  color: var(--paper-muted);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  transition: background-color 0.18s var(--paper-ease),
+    border-color 0.18s var(--paper-ease), color 0.18s var(--paper-ease);
+}
+
+main .gsc-pagination-button:hover:enabled {
+  border-color: var(--paper-accent-line);
+  background: var(--paper-accent-wash);
+  color: var(--paper-accent);
+}
+
+main .gsc-main .flash {
+  border-color: var(--paper-line);
+  border-radius: 0.85rem;
+  background: var(--paper-field);
+  color: var(--paper-muted);
+  box-shadow: none;
+}
+
+@keyframes paper-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Focus rings & mobile refinements ───────────────────────────────────── */
+
+main .gsc-reactions-button:focus-visible,
+main .gsc-direct-reaction-button:focus-visible,
+main .gsc-toolbar-item:focus-visible,
+main .gsc-comment-box-tabs > div:first-child > button:focus-visible,
+main .gsc-comment-box .btn:focus-visible,
+main .gsc-comment-box-markdown-hint:focus-visible,
+main .gsc-right-header .btn:focus-visible,
+main .gsc-pagination-button:focus-visible {
+  outline: 2px solid var(--paper-accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Prevent iOS Safari from auto-zooming focused form fields below 16px. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 767px) {
+    main .gsc-comment-box-textarea.form-control.input-contrast {
+      font-size: 1rem;
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  main .gsc-comment-box-tabs {
+    padding: 0.65rem 0.75rem 0.3rem;
+  }
+
+  main .gsc-comment .gsc-comment-box.gsc-comment-box-is-reply .gsc-comment-box-tabs {
+    padding: 0.65rem 0.95rem 0.3rem;
+  }
+
+  main .gsc-comment-box-main {
+    margin: 0.3rem 0.75rem 0;
+  }
+
+  main .gsc-comment-box-is-reply .gsc-comment-box-main {
+    margin: 0.3rem 0.95rem 0;
+  }
+
+  main .gsc-comment-box-bottom {
+    margin: 0.65rem 0.75rem 0.75rem;
+  }
+
+  main .gsc-comment-box-is-reply .gsc-comment-box-bottom {
+    margin: 0.65rem 0.95rem 0.75rem;
+  }
+
+  main .gsc-comment-box-bottom > button.link-secondary {
+    padding-right: 0.45rem;
+    padding-left: 0.45rem;
+  }
+
+  main .gsc-comment-box .btn {
+    padding-right: 0.95rem;
+    padding-left: 0.95rem;
+  }
+
+  main .gsc-comment-header {
+    padding: 0.85rem 0.95rem 0.3rem;
+  }
+
+  main .gsc-comment-content {
+    padding: 0.4rem 0.95rem 0.95rem;
+  }
+
+  main .gsc-comment-footer {
+    padding: 0 0.95rem 0.85rem;
+  }
+
+  main .gsc-reply {
+    padding: 0.8rem 0.95rem 0.6rem;
+  }
+
+  main .gsc-reply-box {
+    padding: 0.6rem 0.95rem 0.8rem;
+  }
+
+  main .gsc-tl-line {
+    left: calc(0.95rem + 13.5px);
+  }
+
+  main .gsc-main .markdown pre,
+  main .gsc-main .markdown .highlight pre {
+    padding: 0.75rem 0.9rem;
+    font-size: 0.75rem;
+  }
+
+  main .gsc-reply:first-child > .gsc-tl-line {
+    top: calc(0.8rem + 14px);
+    height: calc(100% - 0.8rem - 14px);
+  }
+
+  main .gsc-reply:last-child > .gsc-tl-line {
+    height: calc(0.8rem + 14px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main *,
+  main *::before,
+  main *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

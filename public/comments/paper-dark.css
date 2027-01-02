@@ -1,0 +1,145 @@
+@import url("./shared.css");
+
+/*
+ * Paper Dark — dark Giscus theme for Bad0RANG3's Studio.
+ *
+ * Mirrors `html[data-theme="paper-dark"]` in src/styles/theme.css: midnight
+ * navy translucent surfaces, hairline rules, periwinkle accent, and deep navy
+ * ink on filled primary buttons.
+ */
+
+main {
+  color-scheme: dark;
+
+  /* Surfaces & hairlines */
+  --paper-fg: #eef1ff;
+  --paper-muted: #b3b9da;
+  --paper-faint: #8b91b4;
+  --paper-subtle-on-track: #a6acd0;
+  --paper-card: rgba(16, 19, 34, 0.82);
+  --paper-card-author: rgba(24, 28, 49, 0.88);
+  --paper-overlay: #161a2c;
+  --paper-inset: rgba(7, 9, 18, 0.5);
+  --paper-track: rgba(255, 255, 255, 0.055);
+  --paper-field: rgba(7, 9, 18, 0.56);
+  --paper-field-focus: rgba(7, 9, 18, 0.84);
+  --paper-pill: rgba(255, 255, 255, 0.045);
+  --paper-tab-active: rgba(147, 161, 255, 0.16);
+  --paper-line: rgba(255, 255, 255, 0.12);
+  --paper-line-soft: rgba(255, 255, 255, 0.075);
+  --paper-line-strong: rgba(255, 255, 255, 0.2);
+
+  /* Periwinkle accent (mirrors --color-primary / --fx-accent-soft) */
+  --paper-accent: #93a1ff;
+  --paper-accent-strong: #b9c3ff;
+  --paper-accent-soft: #1b203a;
+  --paper-accent-solid: #93a1ff;
+  --paper-accent-hover: #a8b4ff;
+  --paper-accent-active: #8392f5;
+  --paper-on-accent: #0a0c1a;
+  --paper-accent-wash: rgba(147, 161, 255, 0.095);
+  --paper-accent-wash-strong: rgba(147, 161, 255, 0.16);
+  --paper-accent-line: rgba(147, 161, 255, 0.34);
+  --paper-ring: rgba(147, 161, 255, 0.22);
+  --paper-disabled-bg: rgba(147, 161, 255, 0.22);
+  --paper-disabled-fg: rgba(238, 241, 255, 0.72);
+
+  /* Code slab — recessed below --paper-card so dark blocks stay legible */
+  --paper-code-bg: #080b15;
+  --paper-code-fg: #e6e9f7;
+  --paper-code-border: rgba(147, 161, 255, 0.18);
+  --paper-code-scroll: rgba(230, 233, 247, 0.24);
+
+  /* Restrained floating layer shadow (popovers only) */
+  --paper-shadow-popover: 0 22px 48px -20px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(255, 255, 255, 0.04);
+
+  /* Status */
+  --paper-success: #00d390;
+  --paper-attention: #fcb700;
+  --paper-danger: #ff627d;
+
+  /* GitHub Primer tokens consumed by Giscus internals */
+  --color-fg-default: var(--paper-fg);
+  --color-fg-muted: var(--paper-muted);
+  --color-fg-subtle: var(--paper-faint);
+  --color-canvas-default: var(--paper-overlay);
+  --color-canvas-overlay: var(--paper-overlay);
+  --color-canvas-inset: var(--paper-inset);
+  --color-canvas-subtle: var(--paper-inset);
+  --color-border-default: var(--paper-line);
+  --color-border-muted: var(--paper-line-soft);
+  --color-neutral-muted: var(--paper-accent-wash);
+  --color-accent-fg: var(--paper-accent);
+  --color-accent-emphasis: var(--paper-accent-solid);
+  --color-accent-muted: var(--paper-accent-line);
+  --color-accent-subtle: var(--paper-accent-soft);
+  --color-success-fg: var(--paper-success);
+  --color-attention-fg: var(--paper-attention);
+  --color-attention-muted: rgba(252, 183, 0, 0.3);
+  --color-attention-subtle: rgba(252, 183, 0, 0.12);
+  --color-danger-fg: var(--paper-danger);
+  --color-danger-muted: rgba(255, 98, 125, 0.32);
+  --color-danger-subtle: rgba(255, 98, 125, 0.12);
+  --color-btn-text: var(--paper-fg);
+  --color-btn-bg: var(--paper-pill);
+  --color-btn-border: var(--paper-line);
+  --color-btn-shadow: none;
+  --color-btn-inset-shadow: none;
+  --color-btn-hover-bg: var(--paper-accent-wash-strong);
+  --color-btn-hover-border: var(--paper-accent-line);
+  --color-btn-active-bg: var(--paper-accent-wash-strong);
+  --color-btn-active-border: var(--paper-accent-line);
+  --color-btn-selected-bg: var(--paper-accent-soft);
+  --color-btn-primary-text: var(--paper-on-accent);
+  --color-btn-primary-bg: var(--paper-accent-solid);
+  --color-btn-primary-border: transparent;
+  --color-btn-primary-shadow: none;
+  --color-btn-primary-inset-shadow: none;
+  --color-btn-primary-hover-bg: var(--paper-accent-hover);
+  --color-btn-primary-hover-border: transparent;
+  --color-btn-primary-selected-bg: var(--paper-accent-active);
+  --color-btn-primary-selected-shadow: none;
+  --color-btn-primary-disabled-text: var(--paper-disabled-fg);
+  --color-btn-primary-disabled-bg: var(--paper-disabled-bg);
+  --color-btn-primary-disabled-border: transparent;
+  --color-action-list-item-default-hover-bg: var(--paper-accent-wash);
+  --color-segmented-control-bg: var(--paper-track);
+  --color-segmented-control-button-bg: var(--paper-tab-active);
+  --color-segmented-control-button-selected-border: var(--paper-accent-line);
+  --color-primer-shadow-inset: none;
+  --color-social-reaction-bg-hover: var(--paper-accent-wash);
+  --color-social-reaction-bg-reacted-hover: var(--paper-accent-wash-strong);
+
+  /* Syntax colors — bright github-dark-default palette on the deep slab */
+  --color-prettylights-syntax-comment: #8b949e;
+  --color-prettylights-syntax-constant: #79c0ff;
+  --color-prettylights-syntax-entity: #d2a8ff;
+  --color-prettylights-syntax-storage-modifier-import: #c9d1d9;
+  --color-prettylights-syntax-entity-tag: #7ee787;
+  --color-prettylights-syntax-keyword: #ff7b72;
+  --color-prettylights-syntax-string: #a5d6ff;
+  --color-prettylights-syntax-string-regexp: #7ee787;
+  --color-prettylights-syntax-variable: #ffa657;
+  --color-prettylights-syntax-brackethighlighter-unmatched: #f85149;
+  --color-prettylights-syntax-brackethighlighter-angle: #8b949e;
+  --color-prettylights-syntax-sublimelinter-gutter-mark: #484f58;
+  --color-prettylights-syntax-invalid-illegal-text: #f0f6fc;
+  --color-prettylights-syntax-invalid-illegal-bg: #8e1519;
+  --color-prettylights-syntax-carriage-return-text: #f0f6fc;
+  --color-prettylights-syntax-carriage-return-bg: #b62324;
+  --color-prettylights-syntax-markup-list: #f2cc60;
+  --color-prettylights-syntax-markup-heading: #79c0ff;
+  --color-prettylights-syntax-markup-italic: #c9d1d9;
+  --color-prettylights-syntax-markup-bold: #c9d1d9;
+  --color-prettylights-syntax-markup-deleted-text: #ffdcd7;
+  --color-prettylights-syntax-markup-deleted-bg: #67060c;
+  --color-prettylights-syntax-markup-inserted-text: #aff5b4;
+  --color-prettylights-syntax-markup-inserted-bg: #033a16;
+  --color-prettylights-syntax-markup-changed-text: #ffdfb6;
+  --color-prettylights-syntax-markup-changed-bg: #5a1e02;
+  --color-prettylights-syntax-markup-ignored-text: #c9d1d9;
+  --color-prettylights-syntax-markup-ignored-bg: #1158c7;
+  --color-prettylights-syntax-meta-diff-range: #d2a8ff;
+  --color-prettylights-syntax-constant-other-reference-link: #a5d6ff;
+}

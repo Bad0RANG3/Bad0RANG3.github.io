@@ -814,7 +814,54 @@
 
 .article-comments {
   max-width: 48rem;
-  margin-inline: auto;
+  margin: 2.25rem auto 0;
+}
+
+.article-comments__section {
+  border-top: 1px solid var(--line);
+  padding-top: 1.75rem;
+}
+
+.article-comments__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45rem 1rem;
+}
+
+.article-comments__title {
+  margin: 0;
+}
+
+.article-comments__alt {
+  color: var(--fx-faint);
+  font-size: var(--type-meta);
+  line-height: 1.4;
+  transition: color 0.2s var(--ease);
+}
+
+.article-comments__alt:hover {
+  color: var(--fx-accent-soft);
+}
+
+.article-comments__slot {
+  margin-top: 1.25rem;
+  min-height: 6rem;
+}
+
+.article-comments__hint {
+  margin: 0;
+  color: var(--fx-faint);
+  font-size: var(--type-small);
+  line-height: 1.6;
+}
+
+.article-comments__load {
+  margin-top: 0.85rem;
+  min-height: 2.25rem;
+  padding: 0.5rem 1rem;
+  font-size: var(--type-small);
 }
 
 /* -----------------------------------------------------------------
@@ -1210,10 +1257,11 @@
    Article license & feedback strip
    ----------------------------------------------------------------- */
 .article-license {
-  margin-top: 2.5rem;
+  max-width: 48rem;
+  margin: 2.5rem auto 0;
   border: 1px solid var(--line);
-  border-radius: 0.9rem;
-  padding: 1rem 1.15rem;
+  border-radius: 1rem;
+  padding: 1rem 1.2rem;
   background: rgba(var(--rgb-fx-surface), 0.72);
   color: var(--fx-muted);
   font-size: var(--type-small);

@@ -1,5 +1,15 @@
-import { SITE } from '../config/site';
+import { SITE, siteConfig } from '../config/site';
 import { isConstrainedConnection } from '../lib/network';
+import { withBase } from '../lib/urls';
+
+// giscus hosts its iframe on https://giscus.app, which only accepts HTTPS
+// stylesheet URLs. HTTP previews keep giscus' own light/dark fallback so the
+// widget stays usable locally; the deployed HTTPS site gets the Paper themes.
+const giscusTheme = (dark: boolean): string => {
+  if (window.location.protocol !== 'https:') return dark ? 'dark' : 'light';
+  const stylesheet = dark ? '/comments/paper-dark.css' : '/comments/paper.css';
+  return new URL(withBase(stylesheet), siteConfig.siteUrl).toString();
+};
 
 const initComments = () => {
   document.querySelectorAll<HTMLElement>('[data-comments]').forEach((root) => {
@@ -39,7 +49,7 @@ const initComments = () => {
         'data-reactions-enabled': '1',
         'data-emit-metadata': '0',
         'data-input-position': 'bottom',
-        'data-theme': document.documentElement.getAttribute('data-theme') === themeDark ? 'dark' : 'light',
+        'data-theme': giscusTheme(document.documentElement.getAttribute('data-theme') === themeDark),
         'data-lang': 'zh-CN',
       };
       Object.entries(attributes).forEach(([key, value]) => { if (value) script.setAttribute(key, value); });
@@ -69,7 +79,7 @@ const initComments = () => {
       window.addEventListener(SITE.THEME_EVENT, (event) => {
         const activeRoot = document.querySelector<HTMLElement>('[data-comments]');
         const darkTheme = activeRoot?.dataset.themeDark || 'dark';
-        const theme = (event as CustomEvent).detail?.theme === darkTheme ? 'dark' : 'light';
+        const theme = giscusTheme((event as CustomEvent).detail?.theme === darkTheme);
         const iframe = document.querySelector<HTMLIFrameElement>('iframe.giscus-frame');
         iframe?.contentWindow?.postMessage({ giscus: { setConfig: { theme } } }, 'https://giscus.app');
       });
