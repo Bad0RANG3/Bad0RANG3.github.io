@@ -1,4 +1,4 @@
-import { byPublishedDesc, getPublishedPosts, type Post } from './content';
+import { byDateDesc, getPostLatestDate, getPublishedPosts, type Post } from './content';
 
 /**
  * Category, tag, series, and archive groupings built from published posts.
@@ -12,7 +12,7 @@ const byLocale = (a: string, b: string) => a.localeCompare(b, 'zh-CN');
 function groupPosts(
   posts: Post[],
   keysOf: (post: Post) => readonly string[],
-  sortPosts: (a: Post, b: Post) => number = byPublishedDesc,
+  sortPosts: (a: Post, b: Post) => number = byDateDesc,
   sortGroups: (a: [string, Post[]], b: [string, Post[]]) => number = (a, b) =>
     b[1].length - a[1].length || byLocale(a[0], b[0]),
 ): { name: string; posts: Post[] }[] {
@@ -60,7 +60,7 @@ export async function getSeriesGroups(): Promise<{ name: string; posts: Post[] }
   return groupPosts(
     await getPublishedPosts(),
     (post) => (post.data.series ? [post.data.series] : []),
-    (a, b) => (a.data.seriesOrder ?? SERIES_ORDER_FALLBACK) - (b.data.seriesOrder ?? SERIES_ORDER_FALLBACK) || byPublishedDesc(a, b),
+    (a, b) => (a.data.seriesOrder ?? SERIES_ORDER_FALLBACK) - (b.data.seriesOrder ?? SERIES_ORDER_FALLBACK) || byDateDesc(a, b),
     (a, b) => byLocale(a[0], b[0]),
   );
 }
@@ -68,8 +68,8 @@ export async function getSeriesGroups(): Promise<{ name: string; posts: Post[] }
 export async function getArchiveGroups(): Promise<{ year: string; posts: Post[] }[]> {
   return groupPosts(
     await getPublishedPosts(),
-    (post) => [String(post.data.date.getUTCFullYear())],
-    byPublishedDesc,
+    (post) => [String(getPostLatestDate(post).getUTCFullYear())],
+    byDateDesc,
     ([a], [b]) => Number(b) - Number(a),
   ).map(({ name, posts }) => ({ year: name, posts }));
 }

@@ -5,7 +5,7 @@ import PageHeader from '../../components/ui/PageHeader.astro';
 import EmptyState from '../../components/ui/EmptyState.astro';
 import { ROUTES } from '../../config/routes';
 import { STAGGER } from '../../config/ui';
-import { getPublishedPosts } from '../../lib/content';
+import { getPostLatestDate, getPublishedPosts } from '../../lib/content';
 import { getAllCategories } from '../../lib/taxonomy';
 import { withBase } from '../../lib/urls';
 
@@ -40,8 +40,8 @@ const hasFeatured = posts.some((post) => post.data.featured);
           <div class="posts-toolbar__meta">
             <span class="posts-toolbar__count" data-posts-count>{posts.length} / {posts.length} 篇</span>
             <div class="posts-toolbar__sort" role="group" aria-label="排序方式">
-              <button type="button" class="chip-signal" data-filter-sort="published" aria-pressed="true">最新发布</button>
-              <button type="button" class="chip-signal" data-filter-sort="updated" aria-pressed="false">最近更新</button>
+              <button type="button" class="chip-signal" data-filter-sort="updated" aria-pressed="true">最近更新</button>
+              <button type="button" class="chip-signal" data-filter-sort="published" aria-pressed="false">最新发布</button>
             </div>
           </div>
         </div>
@@ -60,7 +60,7 @@ const hasFeatured = posts.some((post) => post.data.featured);
               data-category={post.data.category ?? ''}
               data-featured={String(post.data.featured)}
               data-published={String(post.data.date.valueOf())}
-              data-updated={String((post.data.updatedDate ?? post.data.date).valueOf())}
+              data-updated={String(getPostLatestDate(post).valueOf())}
               style={`--reveal-delay:${STAGGER.LIST_START + i * STAGGER.LIST_STEP}ms`}
             >
               <PostCard post={post} headingTag="h2" />

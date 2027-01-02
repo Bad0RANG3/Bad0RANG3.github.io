@@ -2,19 +2,24 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 
 export type Post = CollectionEntry<'posts'>;
 
-/** Newest first by original publish date, so editing a typo never shuffles archive or prev/next order. */
+/** Newest first by original publish date, for callers that explicitly want publication order. */
 export const byPublishedDesc = (a: Post, b: Post) => b.data.date.valueOf() - a.data.date.valueOf();
 
-/** Newest first, preferring `updatedDate` when a post has been revised. */
+/** The date a post was last updated: explicit `updatedDate`, falling back to its publish date. */
+export const getPostLatestDate = (post: Post): Date => post.data.updatedDate ?? post.data.date;
+
+/** Newest first by last update, with deterministic ties so builds do not reshuffle equal dates. */
 export const byDateDesc = (a: Post, b: Post) => {
-  const left = a.data.updatedDate ?? a.data.date;
-  const right = b.data.updatedDate ?? b.data.date;
-  return right.valueOf() - left.valueOf();
+  const byLatest = getPostLatestDate(b).valueOf() - getPostLatestDate(a).valueOf();
+  if (byLatest !== 0) return byLatest;
+  const byPublished = byPublishedDesc(a, b);
+  if (byPublished !== 0) return byPublished;
+  return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
 };
 
 export async function getPublishedPosts(): Promise<Post[]> {
   const posts = await getCollection('posts', ({ data }) => !data.draft);
-  return posts.sort(byPublishedDesc);
+  return posts.sort(byDateDesc);
 }
 
 export async function getFeaturedPosts(): Promise<Post[]> {

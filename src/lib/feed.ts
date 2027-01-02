@@ -1,5 +1,5 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
-import { getPublishedPosts, type Post } from './content';
+import { getPostLatestDate, getPublishedPosts, type Post } from './content';
 import { postPath } from '../config/routes';
 import { siteUrl } from './urls';
 
@@ -74,14 +74,14 @@ export async function renderFeedPosts(): Promise<{ items: RenderedFeedPost[]; la
   const posts = await getPublishedPosts();
   const container = await AstroContainer.create();
   const latest = posts.reduce<Date | undefined>((acc, post) => {
-    const date = post.data.updatedDate ?? post.data.date;
+    const date = getPostLatestDate(post);
     return !acc || date > acc ? date : acc;
   }, undefined);
   const items = await Promise.all(posts.map(async (post) => ({
     post,
     url: siteUrl(postPath(post.slug)),
     html: await renderFeedEntry(container, post),
-    modified: post.data.updatedDate ?? post.data.date,
+    modified: getPostLatestDate(post),
   })));
   return { items, latest };
 }

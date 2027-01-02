@@ -13,15 +13,15 @@ const initPostsFilter = () => {
   const params = new URLSearchParams(window.location.search);
   const paramCategory = params.get('category') || 'all';
   let activeCategory = paramCategory === 'all' || validCategories.has(paramCategory) ? paramCategory : 'all';
-  let activeSort: 'published' | 'updated' = params.get('sort') === 'updated' ? 'updated' : 'published';
-  let appliedSort: 'published' | 'updated' = 'published';
+  let activeSort: 'published' | 'updated' = params.get('sort') === 'published' ? 'published' : 'updated';
+  let appliedSort: 'published' | 'updated' = 'updated';
   let featuredOnly = params.get('featured') === '1';
 
   const syncUrl = () => {
     const next = new URLSearchParams();
     if (activeCategory !== 'all') next.set('category', activeCategory);
     if (featuredOnly) next.set('featured', '1');
-    if (activeSort !== 'published') next.set('sort', activeSort);
+    if (activeSort !== 'updated') next.set('sort', activeSort);
     const query = next.toString();
     const target = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
     try { history.replaceState(null, '', target); } catch {}

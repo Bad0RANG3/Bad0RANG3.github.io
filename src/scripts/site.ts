@@ -7,6 +7,19 @@ import { closeDialog, isDialogOpen, openDialog } from '../lib/compat';
 import { prefersReducedMotion, reducedMotionQuery } from '../lib/media';
 import { onScrollFrame } from '../lib/scroll';
 
+/* The site is static, so HTML built last year may still be served in January.
+   Keep the build-time year as the no-JS fallback and refresh it on every page
+   load, including ClientRouter swaps. */
+const syncFooterYear = () => {
+  const year = String(new Date().getFullYear());
+  document.querySelectorAll<HTMLTimeElement>('time[data-footer-year]').forEach((node) => {
+    if (node.textContent !== year) node.textContent = year;
+    if (node.dateTime !== year) node.dateTime = year;
+  });
+};
+document.addEventListener('astro:page-load', syncFooterYear);
+syncFooterYear();
+
 /* Navigation drawer (MobileDrawer.astro). The dialog is replaced on every
    navigation, so everything is delegated from document and bound once. */
 const getDrawer = (): HTMLDialogElement | null => {

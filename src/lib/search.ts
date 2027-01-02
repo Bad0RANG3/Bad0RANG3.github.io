@@ -1,4 +1,4 @@
-import { getPublishedPosts, getThoughts } from './content';
+import { getPostLatestDate, getPublishedPosts, getThoughts } from './content';
 import { projects } from '../config/projects';
 import { tools } from '../config/tools';
 import { postPath, ROUTES, thoughtAnchor, toolPath } from '../config/routes';
@@ -61,7 +61,7 @@ export async function getSearchDocuments(): Promise<SearchDocument[]> {
     tags: post.data.tags,
     category: post.data.category,
     series: post.data.series,
-    date: post.data.date.toISOString().slice(0, 10),
+    date: getPostLatestDate(post).toISOString().slice(0, 10),
     featured: post.data.featured,
     type: 'post',
     url: withBase(postPath(post.slug)),

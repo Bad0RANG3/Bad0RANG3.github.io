@@ -6,12 +6,15 @@ import { withBase } from '../../lib/urls';
 interface Props { compact?: boolean; }
 const { compact = false } = Astro.props;
 const { author } = siteConfig;
+// Fallback for no-JS readers; site.ts refreshes it in the browser so a cached
+// static page does not keep showing the year it was built in.
+const year = new Date().getFullYear();
 ---
 
 <footer class:list={['site-footer', compact && 'site-footer--compact']}>
   <div class="site-frame footer-inner">
     <p>
-      © {new Date().getFullYear()}{' '}{author.name}
+      © <time datetime={String(year)} data-footer-year>{year}</time>{' '}{author.name}
       {!compact && siteConfig.license && (
         <>
           <span class="footer-sep" aria-hidden="true">·</span>

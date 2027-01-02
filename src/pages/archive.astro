@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHeader from '../components/ui/PageHeader.astro';
 import EmptyState from '../components/ui/EmptyState.astro';
+import { getPostLatestDate } from '../lib/content';
 import { formatDate } from '../lib/date';
 import { getArchiveGroups } from '../lib/taxonomy';
 import { withBase } from '../lib/urls';
@@ -28,22 +29,25 @@ const groups = await getArchiveGroups();
               <span class="mb-2 chip-lime">{group.posts.length} 篇</span>
             </div>
             <div class="space-y-3">
-              {group.posts.map((post) => (
-                <a
-                  href={withBase(postPath(post.slug))}
-                  class="hard-card group flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div class="min-w-0">
-                    <p class="archive-title text-base font-bold transition-colors group-hover:text-primary">
-                      {post.data.title}
-                    </p>
-                    <p class="mt-1 line-clamp-1 text-sm text-base-content/80">{post.data.description}</p>
-                  </div>
-                  <time class="shrink-0 font-mono text-xs font-bold uppercase tracking-[0.14em] text-base-content/70" datetime={post.data.date.toISOString()}>
-                    {formatDate(post.data.date)}
-                  </time>
-                </a>
-              ))}
+              {group.posts.map((post) => {
+                const latestDate = getPostLatestDate(post);
+                return (
+                  <a
+                    href={withBase(postPath(post.slug))}
+                    class="hard-card group flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div class="min-w-0">
+                      <p class="archive-title text-base font-bold transition-colors group-hover:text-primary">
+                        {post.data.title}
+                      </p>
+                      <p class="mt-1 line-clamp-1 text-sm text-base-content/80">{post.data.description}</p>
+                    </div>
+                    <time class="shrink-0 font-mono text-xs font-bold uppercase tracking-[0.14em] text-base-content/70" datetime={latestDate.toISOString()}>
+                      {formatDate(latestDate)}
+                    </time>
+                  </a>
+                );
+              })}
             </div>
           </section>
         ))}
